@@ -22,6 +22,7 @@ export type Failure =
       error: ErrorCode;
       fields: FieldErrors;
       retryAfterSeconds?: number;
+      email?: string;
     };
 
 export type Result<T> = { ok: true; data: T } | Failure;
@@ -51,8 +52,8 @@ async function request<T>(
       return { ok: true, data: schema ? schema.parse(await response.json()) : (undefined as T) };
     }
     if (response.status >= 500) return unreachable;
-    const { error, fields = {}, retryAfterSeconds } = errorResponseSchema.parse(await response.json());
-    return { ok: false, reason: 'rejected', status: response.status, error, fields, retryAfterSeconds };
+    const { fields = {}, ...rest } = errorResponseSchema.parse(await response.json());
+    return { ok: false, reason: 'rejected', status: response.status, fields, ...rest };
   } catch {
     return unreachable;
   }
@@ -68,6 +69,10 @@ export const api = {
   login: (body: LoginRequest) => playerRequest('/api/auth/login', body),
   register: (body: RegisterRequest) => request('/api/auth/register', registerResponseSchema, body),
   verifyEmail: (token: string) => request<void>('/api/auth/verify-email', null, { token }),
+  forgotPassword: (email: string) => request<void>('/api/auth/forgot-password', null, { email }),
+  checkResetLink: (token: string) => request<void>('/api/auth/check-reset-link', null, { token }),
+  resetPassword: (token: string, password: string) =>
+    playerRequest('/api/auth/reset-password', { token, password }),
   resendVerification: () =>
     request('/api/auth/resend-verification', resendResponseSchema, undefined, 'POST'),
   logout: () => request<void>('/api/auth/logout', null, undefined, 'POST'),

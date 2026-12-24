@@ -8,8 +8,10 @@ export interface Message {
   subject: string;
   /** Plain text; lines are separated by "\n". */
   text: string;
-  /** The link of the message, also printed to the console. */
+  /** The link of the message, also printed to the console unless `privateLink`. */
   link: string;
+  /** Keeps the link off the console: it lets its holder into the Account. */
+  privateLink?: boolean;
 }
 
 export interface Mailer {
@@ -22,7 +24,7 @@ export function createMailer(
   log: (line: string) => void = console.log,
 ): Mailer {
   return {
-    async send({ to, subject, text, link }) {
+    async send({ to, subject, text, link, privateLink }) {
       const now = new Date();
       const eml = [
         'From: Vention Holiday Invaders <no-reply@localhost>',
@@ -42,7 +44,8 @@ export function createMailer(
       // Written under another name first, so that a reader never sees half a message.
       await writeFile(`${file}.tmp`, eml, { flag: 'wx' });
       await rename(`${file}.tmp`, file);
-      log(`Email "${subject}" to ${to} saved in ${file}\n${link}`);
+      const saved = `Email "${subject}" to ${to} saved in ${file}`;
+      log(privateLink ? saved : `${saved}\n${link}`);
     },
   };
 }

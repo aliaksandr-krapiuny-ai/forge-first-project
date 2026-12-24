@@ -12,6 +12,8 @@ export function fakeApi() {
     /** Fixed answers by "METHOD /path", instead of the normal ones. */
     answers: new Map<string, [number, unknown]>(),
     calls: [] as string[],
+    /** The parsed body of the latest request of each call. */
+    bodies: new Map<string, unknown>(),
     /** Answers of these calls wait until the returned function is called. */
     held: new Map<string, Promise<void>>(),
     hold(call: string) {
@@ -42,6 +44,13 @@ export function fakeApi() {
       case 'POST /api/auth/verify-email':
         player.verified = true;
         return [204, null];
+      case 'POST /api/auth/forgot-password':
+      case 'POST /api/auth/check-reset-link':
+        return [204, null];
+      case 'POST /api/auth/reset-password':
+        loggedIn = true;
+        player.verified = true;
+        return [200, { player }];
       case 'POST /api/auth/resend-verification':
         return [200, { verified: false, retryAfterSeconds: 60 }];
       case 'POST /api/auth/logout':
@@ -64,6 +73,7 @@ export function fakeApi() {
     const url = new URL(path, 'http://localhost');
     const call = `${init?.method ?? 'GET'} ${url.pathname}`;
     server.calls.push(call);
+    if (typeof init?.body === 'string') server.bodies.set(call, JSON.parse(init.body));
     if (server.down) throw new TypeError('Failed to fetch');
     const [status, body] = respond(call, url);
     await server.held.get(call);

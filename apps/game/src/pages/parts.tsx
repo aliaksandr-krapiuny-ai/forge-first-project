@@ -1,6 +1,6 @@
 import type { ErrorCode } from '@holiday-invaders/shared';
 import { type ComponentProps, type MouseEvent, type ReactNode, useEffect, useRef } from 'react';
-import { navigate } from '../router.ts';
+import { navigate, type PageState } from '../router.ts';
 import { errorMessage, strings } from '../strings.ts';
 
 // Pressing the mouse on a button or link must not blur the field first: the error that
@@ -70,9 +70,10 @@ interface AppLinkProps {
   to: string;
   children: string;
   className?: string;
+  state?: PageState;
 }
 
-export function AppLink({ to, children, className }: AppLinkProps) {
+export function AppLink({ to, children, className, state }: AppLinkProps) {
   return (
     <a
       href={to}
@@ -82,7 +83,7 @@ export function AppLink({ to, children, className }: AppLinkProps) {
         // A modified click opens a new tab or window, as for any link.
         if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         event.preventDefault();
-        navigate(to);
+        navigate(to, { state });
       }}
     >
       {children}

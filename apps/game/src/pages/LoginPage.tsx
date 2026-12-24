@@ -9,7 +9,7 @@ import {
 import { type FormEvent, useState } from 'react';
 import { api } from '../api.ts';
 import { BrowserBanner } from '../browser/BrowserBanner.tsx';
-import { REGISTER_PATH } from '../router.ts';
+import { FORGOT_PASSWORD_PATH, REGISTER_PATH } from '../router.ts';
 import { strings } from '../strings.ts';
 import { AppLink, Field, FormScreen, RetryNotice, SubmitButton } from './parts.tsx';
 import { useFocusField } from './useFocusField.ts';
@@ -103,7 +103,12 @@ export function LoginPage({ onLogin }: { onLogin: (player: Player) => void }) {
           />
           <SubmitButton busy={busy}>{strings.logIn}</SubmitButton>
         </form>
-        <AppLink to={REGISTER_PATH + window.location.search}>{strings.register}</AppLink>
+        <div className="links">
+          <AppLink to={FORGOT_PASSWORD_PATH + window.location.search}>
+            {strings.forgotPasswordLink}
+          </AppLink>
+          <AppLink to={REGISTER_PATH + window.location.search}>{strings.register}</AppLink>
+        </div>
       </FormScreen>
     </>
   );
