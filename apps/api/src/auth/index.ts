@@ -4,6 +4,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Database } from '../db/client.ts';
 import { registerAuthRoutes } from './routes.ts';
 import { findSessionPlayer } from './sessions.ts';
+import type { MailSettings } from './verification.ts';
 
 export { currentPlayer } from './current-player.ts';
 
@@ -23,7 +24,7 @@ const isForeignOrigin = (request: FastifyRequest) => {
  * Adds Accounts and sessions to the app. It must run before any other route is added,
  * and is not an encapsulated plugin, so that its hooks cover the whole app.
  */
-export async function registerAuth(app: FastifyInstance, database: Database) {
+export async function registerAuth(app: FastifyInstance, database: Database, mail: MailSettings) {
   await app.register(fastifyCookie);
   app.decorateRequest('player', null);
 
@@ -51,5 +52,5 @@ export async function registerAuth(app: FastifyInstance, database: Database) {
     return reply.code(status).send({ error: code } satisfies ErrorResponse);
   });
 
-  registerAuthRoutes(app, database);
+  registerAuthRoutes(app, database, mail);
 }

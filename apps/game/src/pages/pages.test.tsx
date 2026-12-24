@@ -195,6 +195,8 @@ describe('next', () => {
     'leaderboard',
     '/login',
     '/register?x=1',
+    '/verify-email?token=x',
+    '/link-expired',
     '//',
     '/\\',
     '//[',

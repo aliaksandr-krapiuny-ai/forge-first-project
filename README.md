@@ -36,18 +36,33 @@ After you pull changes, run `npm install` and `npm run setup` again.
 ## Accounts
 
 A visitor registers with an email, a password and a Display Name, or logs in; every other page needs a
-session. Accounts and sessions are kept in the local database and no email is sent. The session cookie
+session. Accounts and sessions are kept in the local database. The session cookie
 ends when the browser closes. Passwords are stored only as Argon2id hashes.
 
 Every `/api` route needs a session unless it is declared public (`config: { public: true }`), and a
 request whose `Origin` is another site is rejected. Other API modules get the logged-in Player from
 `currentPlayer(request)` in `apps/api/src/auth`.
 
+## Email: the test inbox
+
+No email leaves the computer. Each message is saved as an `.eml` file in the mail folder (`data/mail`
+unless `MAIL_DIR` says otherwise) and its link is printed to the server console. Open the newest file
+in a text editor, or copy the link from the console.
+
+Registering sends a verification link. It works once, for 24 hours. Until the Account is verified,
+Mode Select shows a banner with **Resend email**, usable once every 60 seconds.
+
 ## Configuration
 
 `npm run setup` copies `.env.example` to `.env` and never overwrites an existing `.env`.
 Change addresses and folders there, or set environment variables, which win over `.env`.
 `.env` and the `data/` folder are not committed.
+
+| Setting         | Meaning                                  | When left out                                     |
+| --------------- | ---------------------------------------- | ------------------------------------------------- |
+| `MAIL_DELIVERY` | How email is delivered; only `folder`    | `folder`                                          |
+| `MAIL_DIR`      | Folder of the saved emails               | `data/mail`                                       |
+| `APP_URL`       | Base address of the links in emails      | `http://HOST:PORT`; with `npm run dev`, `DEV_PORT` |
 
 ## Development
 
@@ -56,6 +71,7 @@ Change addresses and folders there, or set environment variables, which win over
 | `npm run dev`    | API and Vite development server with reload, at <http://localhost:5173>          |
 | `npm test`       | Automated tests. They use their own temporary databases, never the game database |
 | `npm run build`  | Type check and build of the game                                                 |
+| `npm run test:e2e` | Browser tests against a temporary server on port 3199 (`E2E_PORT`). Needs Google Chrome |
 
 After a change to `apps/api/src/db/schema.ts`, create a migration with
 `npm run db:generate -w @holiday-invaders/api`.

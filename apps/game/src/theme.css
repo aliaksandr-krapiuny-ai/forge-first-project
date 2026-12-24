@@ -202,3 +202,35 @@ a:focus-visible {
   font: var(--font-body);
   cursor: pointer;
 }
+
+/* FF-11: verify-email banner and email link pages */
+.verify-banner {
+  display: flex;
+  flex-direction: column;
+  padding: var(--spacing-2);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--rounded-md);
+}
+
+/* An empty status line stays in the page for screen readers but takes no room. */
+.verify-banner > *:not(:first-child):not(:empty) {
+  margin-top: var(--spacing-1);
+}
+
+.result {
+  margin: 0;
+  font: var(--font-title);
+  text-align: center;
+}
+
+/* Like the page heading, it takes focus but is not a control. */
+.result:focus {
+  outline: none;
+}
+
+.panel a.button-primary {
+  align-self: stretch;
+  color: var(--color-on-accent);
+  text-align: center;
+  text-decoration: none;
+}

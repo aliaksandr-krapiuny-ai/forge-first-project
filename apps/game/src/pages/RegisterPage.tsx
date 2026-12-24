@@ -22,7 +22,11 @@ const fieldIds: Record<Name, string> = {
 };
 const names = Object.keys(fieldIds) as Name[];
 
-export function RegisterPage({ onLogin }: { onLogin: (player: Player) => void }) {
+interface Props {
+  onRegistered: (player: Player, verificationEmailSent: boolean) => void;
+}
+
+export function RegisterPage({ onRegistered }: Props) {
   const [values, setValues] = useState({ email: '', password: '', displayName: '' });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [failed, setFailed] = useState(false);
@@ -71,7 +75,7 @@ export function RegisterPage({ onLogin }: { onLogin: (player: Player) => void })
     setErrors({});
     setBusy(true);
     const result = await api.register(values);
-    if (result.ok) return onLogin(result.data);
+    if (result.ok) return onRegistered(result.data.player, result.data.verificationEmailSent);
     setBusy(false);
     if (result.reason === 'rejected' && names.some((name) => result.fields[name])) {
       showErrors(result.fields);

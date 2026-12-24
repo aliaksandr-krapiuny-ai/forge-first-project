@@ -12,7 +12,9 @@ export default defineConfig(({ command }) => {
     plugins: [react()],
     server: {
       host: api.host,
-      port: Number(env.DEV_PORT) || undefined,
+      port: Number(env.DEV_PORT) || 5173,
+      // Links in emails name this port, so another one must not be taken silently.
+      strictPort: true,
       // The browser's Host is kept: the API rejects a request whose Origin does not match it.
       proxy: { '/api': { target: `http://${api.host}:${api.port}`, changeOrigin: false } },
     },

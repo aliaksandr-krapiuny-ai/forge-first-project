@@ -14,10 +14,12 @@
     "start": "node scripts/check-node.mjs && npm run build -w @holiday-invaders/game && npm run start -w @holiday-invaders/api",
     "dev": "node scripts/check-node.mjs && node scripts/dev.mjs",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "build": "npm run typecheck && npm run build -w @holiday-invaders/game",
     "typecheck": "tsc -p tsconfig.json && tsc -p apps/api && tsc -p apps/game"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^24.19.5",

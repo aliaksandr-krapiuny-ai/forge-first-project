@@ -20,7 +20,26 @@ export const strings = {
   badCredentials: 'Email or password is incorrect.',
   requestFailed: 'Something went wrong. Try again.',
   retry: 'Retry',
+  verifyBanner: 'Verify your email to join the Leaderboard.',
+  resendEmail: 'Resend email',
+  emailSentToInbox: 'Email sent to the test inbox on this computer.',
+  emailSent: 'Email sent.',
+  resendIn: (seconds: number) => `You can resend in ${seconds}s.`,
+  checkingLink: 'Checking your link…',
+  verifiedRanked: "Email verified — you're on the Leaderboard.",
+  verifiedUnranked: 'Email verified — play a mode to join the Leaderboard.',
+  verifiedHidden: 'Email verified.',
+  linkExpired: 'This link has expired or was already used.',
+  continue: 'Continue',
+  logInToResend: 'Log in to resend',
+  resendHint: 'Resend the email from the banner on Mode Select.',
 } as const;
+
+/** The success message depends on whether the Player is, or can be, on the Leaderboard. */
+export function verifiedMessage({ hasScore, hidden }: { hasScore: boolean; hidden: boolean }) {
+  if (hidden) return strings.verifiedHidden;
+  return hasScore ? strings.verifiedRanked : strings.verifiedUnranked;
+}
 
 const errorMessages: Partial<Record<ErrorCode, string>> = {
   email_required: 'Enter your email.',

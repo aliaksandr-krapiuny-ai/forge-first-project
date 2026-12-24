@@ -12,6 +12,8 @@ export const DISPLAY_NAME_MAX = 20;
 const EMAIL_MAX = 254;
 /** Login takes no longer value: it would only cost hashing time. */
 const LOGIN_PASSWORD_MAX = 1024;
+/** Time between two resends of the verification email. */
+export const RESEND_COOLDOWN_SECONDS = 60;
 
 /** The API answers with these codes; the web app turns them into sentences. */
 export const errorCodes = [
@@ -32,6 +34,8 @@ export const errorCodes = [
   'name_length',
   'name_invalid',
   'name_taken',
+  'link_invalid',
+  'resend_cooldown',
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];
@@ -96,9 +100,24 @@ export const availabilityResponseSchema = z.object({ available: z.boolean() });
 export const playerSchema = z.object({
   id: z.string(),
   displayName: z.string().nullable(),
+  /** Whether the email address is confirmed. */
+  verified: z.boolean(),
 });
 
 export const playerResponseSchema = z.object({ player: playerSchema });
+
+export const registerResponseSchema = playerResponseSchema.extend({
+  /** False when the verification email could not be written. */
+  verificationEmailSent: z.boolean(),
+});
+
+export const verifyEmailRequestSchema = z.object({ token: z.string().min(1).max(200) });
+
+/** `verified` means nothing was sent because nothing is left to verify. */
+export const resendResponseSchema = z.object({
+  verified: z.boolean(),
+  retryAfterSeconds: z.number().int().nonnegative(),
+});
 
 export const fieldErrorsSchema = z.partialRecord(
   z.enum(['email', 'password', 'displayName', 'name']),
@@ -108,6 +127,8 @@ export const fieldErrorsSchema = z.partialRecord(
 export const errorResponseSchema = z.object({
   error: z.enum(errorCodes),
   fields: fieldErrorsSchema.optional(),
+  /** With `resend_cooldown`: seconds until a resend is allowed. */
+  retryAfterSeconds: z.number().int().positive().optional(),
 });
 
 export type RegisterRequest = z.input<typeof registerRequestSchema>;
@@ -115,6 +136,8 @@ export type LoginRequest = z.input<typeof loginRequestSchema>;
 export type AvailabilityResponse = z.infer<typeof availabilityResponseSchema>;
 export type Player = z.infer<typeof playerSchema>;
 export type PlayerResponse = z.infer<typeof playerResponseSchema>;
+export type RegisterResponse = z.infer<typeof registerResponseSchema>;
+export type ResendResponse = z.infer<typeof resendResponseSchema>;
 export type FieldErrors = z.infer<typeof fieldErrorsSchema>;
 export type ErrorResponse = z.infer<typeof errorResponseSchema>;
 

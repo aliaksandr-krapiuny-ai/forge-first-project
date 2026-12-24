@@ -7,7 +7,7 @@ import { accounts, sessions } from '../db/schema.ts';
 
 export const SESSION_COOKIE = 'session';
 
-const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 // No Expires or Max-Age: the cookie ends when the browser closes.
 const cookieOptions = (request: FastifyRequest) => ({
@@ -52,7 +52,7 @@ export async function findSessionPlayer(
   const token = request.cookies[SESSION_COOKIE];
   if (!token) return undefined;
   const [player] = await database.db
-    .select({ id: accounts.id, displayName: accounts.displayName })
+    .select({ id: accounts.id, displayName: accounts.displayName, verified: accounts.verified })
     .from(sessions)
     .innerJoin(accounts, eq(accounts.id, sessions.accountId))
     .where(eq(sessions.tokenHash, hashToken(token)));

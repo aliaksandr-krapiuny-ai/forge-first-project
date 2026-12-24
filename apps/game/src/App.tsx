@@ -1,10 +1,13 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { DeviceGate } from './device/DeviceGate.tsx';
+import { LinkExpiredPage } from './pages/LinkExpiredPage.tsx';
 import { LoginPage } from './pages/LoginPage.tsx';
 import { ModeSelectPage } from './pages/ModeSelectPage.tsx';
 import { RegisterPage } from './pages/RegisterPage.tsx';
 import { RetryNotice } from './pages/parts.tsx';
+import { VerifyEmailPage } from './pages/VerifyEmailPage.tsx';
 import {
+  isLinkPath,
   isPublicPath,
   LOGIN_PATH,
   loginAddress,
@@ -12,6 +15,7 @@ import {
   REGISTER_PATH,
   safeNext,
   useAddress,
+  VERIFY_EMAIL_PATH,
 } from './router.ts';
 import { useSession } from './session.ts';
 
@@ -21,26 +25,53 @@ function Pages() {
     // Appended, not resolved: a path that starts with "//" must not be read as a host.
     window.location.origin + address,
   );
-  const { session, set, retry } = useSession(address);
+  const { session, set, retry, refresh } = useSession(address);
   const isPublic = isPublicPath(pathname);
+  const isLink = isLinkPath(pathname);
+  // The Player whose registration has just sent the verification email.
+  const [emailSentTo, setEmailSentTo] = useState<string>();
 
   // Where this visitor belongs instead, if not on this page.
   let redirect: string | undefined;
   if (session.status === 'player' && isPublic) redirect = safeNext(search);
-  if (session.status === 'anonymous' && !isPublic) redirect = loginAddress(address);
+  if (session.status === 'anonymous' && !isPublic && !isLink) redirect = loginAddress(address);
 
   useEffect(() => {
     if (redirect !== undefined) navigate(redirect, { replace: true });
   }, [redirect]);
 
+  const hasSession = session.status === 'player';
+
+  // Stays mounted while the session is checked, so that the token is sent only once.
+  if (pathname === VERIFY_EMAIL_PATH) {
+    const token = new URLSearchParams(search).get('token') ?? '';
+    return (
+      <VerifyEmailPage
+        key={token}
+        token={token}
+        hasSession={session.status === 'checking' ? undefined : hasSession}
+        onVerified={() => void refresh()}
+      />
+    );
+  }
+
   if (session.status === 'checking' || redirect !== undefined) return null;
+
+  if (isLink) {
+    const unverified = session.status === 'player' && !session.player.verified;
+    return <LinkExpiredPage hasSession={hasSession} canResend={unverified} />;
+  }
 
   if (session.status === 'player') {
     return (
       <ModeSelectPage
         player={session.player}
+        emailSent={emailSentTo === session.player.id}
+        // Read again from the API: a late answer must not bring back a logged-out Player.
+        onVerified={() => void refresh()}
         onLoggedOut={() => {
           set(null);
+          setEmailSentTo(undefined);
           // Not the `next` of the page left behind: the next Player starts at Mode Select.
           navigate(LOGIN_PATH);
         }}
@@ -50,7 +81,15 @@ function Pages() {
 
   if (isPublic) {
     // The form stays usable when the check failed; sending it reports the same problem.
-    return pathname === REGISTER_PATH ? <RegisterPage onLogin={set} /> : <LoginPage onLogin={set} />;
+    if (pathname !== REGISTER_PATH) return <LoginPage onLogin={set} />;
+    return (
+      <RegisterPage
+        onRegistered={(player, emailSent) => {
+          setEmailSentTo(emailSent ? player.id : undefined);
+          set(player);
+        }}
+      />
+    );
   }
 
   return (

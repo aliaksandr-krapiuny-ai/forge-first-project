@@ -23,8 +23,13 @@ export function navigate(to: string, { replace = false } = {}): void {
 
 export const LOGIN_PATH = '/login';
 export const REGISTER_PATH = '/register';
+export const VERIFY_EMAIL_PATH = '/verify-email';
+export const LINK_EXPIRED_PATH = '/link-expired';
 
-/** Pages for visitors; every other address needs a session. */
+/** Pages of email links: open with or without a session. */
+export const isLinkPath = (path: string) => path === VERIFY_EMAIL_PATH || path === LINK_EXPIRED_PATH;
+
+/** Pages for visitors; apart from these and the link pages, every address needs a session. */
 export const isPublicPath = (path: string) => path === LOGIN_PATH || path === REGISTER_PATH;
 
 /** The page to open after login: the `next` value if it is a protected page of this app, else `/`. */
@@ -39,7 +44,7 @@ export function safeNext(search: string): string {
   }
   // "//host" and "/\host" lead to another site.
   if (url.origin !== window.location.origin || url.pathname.startsWith('//')) return '/';
-  if (isPublicPath(url.pathname)) return '/';
+  if (isPublicPath(url.pathname) || isLinkPath(url.pathname)) return '/';
   return url.pathname + url.search + url.hash;
 }
 
