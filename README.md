@@ -1,2 +1,61 @@
-# forge-first-project
-This is first test project that is implementing using AI Forge.
+# Vention Holiday Invaders
+
+A desktop-browser holiday shooter. Release 1 runs locally on one machine.
+
+## Set up and run
+
+Node.js is the only tool you install by hand. No Docker, database server or mail server is needed.
+
+1. Install **Node.js 24.19.0** (exactly this version) from <https://nodejs.org/dist/v24.19.0/>,
+   or with a version manager that reads `.nvmrc`. Check it with `node --version`.
+2. In the repository folder, install the dependencies:
+
+   ```
+   npm install
+   ```
+
+3. Prepare the database and the configuration file:
+
+   ```
+   npm run setup
+   ```
+
+4. Start the game:
+
+   ```
+   npm start
+   ```
+
+5. Open <http://localhost:3000> in Chrome, Edge, Firefox or Safari, in a window of at least 1280×720.
+
+Stop the server with `Ctrl+C`. Run only one of `npm start`, `npm run dev` or `npm run setup` at a time:
+they share the database folder.
+
+After you pull changes, run `npm install` and `npm run setup` again.
+
+## Configuration
+
+`npm run setup` copies `.env.example` to `.env` and never overwrites an existing `.env`.
+Change addresses and folders there, or set environment variables, which win over `.env`.
+`.env` and the `data/` folder are not committed.
+
+## Development
+
+| Command          | What it does                                                                     |
+| ---------------- | -------------------------------------------------------------------------------- |
+| `npm run dev`    | API and Vite development server with reload, at <http://localhost:5173>          |
+| `npm test`       | Automated tests. They use their own temporary databases, never the game database |
+| `npm run build`  | Type check and build of the game                                                 |
+
+After a change to `apps/api/src/db/schema.ts`, create a migration with
+`npm run db:generate -w @holiday-invaders/api`.
+
+## Layout
+
+| Folder               | Content                                  |
+| -------------------- | ---------------------------------------- |
+| `apps/game`          | Game web app (React, Vite)               |
+| `apps/admin`         | Admin web app (placeholder)              |
+| `apps/api`           | API (Fastify, Drizzle, PGlite)           |
+| `packages/shared`    | Types shared by the API and the web apps |
+| `packages/game-data` | Game data (placeholder)                  |

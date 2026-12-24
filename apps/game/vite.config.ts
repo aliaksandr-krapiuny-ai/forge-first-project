@@ -1,0 +1,19 @@
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+import { loadConfig, readEnv } from '../api/src/config.ts';
+
+export default defineConfig(({ command }) => {
+  if (command !== 'serve') return { plugins: [react()] };
+
+  // Development: the API address comes from .env, and /api is proxied to keep one origin.
+  const env = readEnv();
+  const api = loadConfig(env);
+  return {
+    plugins: [react()],
+    server: {
+      host: api.host,
+      port: Number(env.DEV_PORT) || undefined,
+      proxy: { '/api': `http://${api.host}:${api.port}` },
+    },
+  };
+});

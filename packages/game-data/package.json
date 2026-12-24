@@ -1,0 +1,6 @@
+{
+  "name": "@holiday-invaders/game-data",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts"
+}
