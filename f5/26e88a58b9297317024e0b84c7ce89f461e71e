@@ -1,0 +1,90 @@
+apps/game/src/pages/legal.ts
+  s_3880d094056c71::t_c37b30d5513b3e 1-25,27-129
+  s_3880d094056c71::t_3af7f59d69b195 26
+apps/game/src/pages/ModeSelectPage.tsx
+  s_3880d094056c71::t_c37b30d5513b3e 2,4,41
+apps/api/src/auth/verification.test.ts
+  s_3880d094056c71::t_2df87475ad841b 12-18
+  s_3880d094056c71::t_9f6f3f629d7c81 182-183,189,193
+apps/game/src/pages/verification.test.tsx
+  s_3880d094056c71::t_11bbfabf9d65f3 54-59,68,96,163
+  s_3880d094056c71::t_9f6f3f629d7c81 203-204
+scripts/setup.test.ts
+  s_3880d094056c71::t_b7fe0e2bb0af5b 14-15,45,59
+apps/game/src/theme.css
+  s_3880d094056c71::t_c37b30d5513b3e 24-25,252-316
+apps/api/src/auth/password-reset.test.ts
+  s_3880d094056c71::t_2df87475ad841b 19-25,234
+  s_3880d094056c71::t_9f6f3f629d7c81 28-29,99,131-134,177
+apps/game/src/App.test.tsx
+  s_3880d094056c71::t_11bbfabf9d65f3 132
+README.md
+  s_3880d094056c71::t_9f6f3f629d7c81 46-58,61-71
+  s_3880d094056c71::t_3af7f59d69b195 59-60
+apps/game/src/pages/parts.tsx
+  s_3880d094056c71::t_3af7f59d69b195 81-83
+  s_3880d094056c71::t_c37b30d5513b3e 3,10-17,22,66-80,84-116
+apps/game/src/router.ts
+  s_3880d094056c71::t_c37b30d5513b3e 43-44,51-54,69-70
+e2e/email-verification.spec.ts
+  s_3880d094056c71::t_2df87475ad841b 23-24
+apps/game/src/strings.ts
+  s_3880d094056c71::t_c37b30d5513b3e 1,16-23,70-71
+e2e/consent-and-account.spec.ts
+  s_3880d094056c71::t_2df87475ad841b 1-85
+packages/shared/src/index.ts
+  s_3880d094056c71::t_d2380a46f21220 17-21,42-43,87-89,143
+apps/api/src/server.test.ts
+  s_3880d094056c71::t_9f6f3f629d7c81 9,17-22
+  s_3880d094056c71::t_b7fe0e2bb0af5b 23
+apps/game/src/pages/password-reset.test.tsx
+  s_3880d094056c71::t_9f6f3f629d7c81 71-72
+apps/game/src/pages/LoginPage.tsx
+  s_3880d094056c71::t_c37b30d5513b3e 14,112
+e2e/password-reset.spec.ts
+  s_3880d094056c71::t_2df87475ad841b 31-32
+apps/game/src/pages/pages.test.tsx
+  s_3880d094056c71::t_9f6f3f629d7c81 267
+  s_3880d094056c71::t_11bbfabf9d65f3 51-57,72,79
+  s_3880d094056c71::t_3af7f59d69b195 163-182
+  s_3880d094056c71::t_2df87475ad841b 3,145-162,183-266,268-397,461-462,484,497,567
+apps/game/src/pages/LegalPage.tsx
+  s_3880d094056c71::t_c37b30d5513b3e 1-6,9-10,17-39
+  s_3880d094056c71::t_3af7f59d69b195 7-8,11-16
+apps/game/src/pages/AccountMenu.tsx
+  s_3880d094056c71::t_3af7f59d69b195 20,35,37,39,66-67,73
+  s_3880d094056c71::t_c37b30d5513b3e 1-19,21-34,36,38,40-65,68-72,74-94
+apps/game/src/pages/RegisterPage.tsx
+  s_3880d094056c71::t_c37b30d5513b3e 12-21,24-26,33-34,44,56,62-68,70,94,98-99,109-116,155-157
+apps/api/src/db/schema.ts
+  s_3880d094056c71::t_d2380a46f21220 2-11,37-49
+apps/api/src/auth/auth.test.ts
+  s_3880d094056c71::t_2df87475ad841b 2,6-7,12-13,16-17,21,26,63,84-135,165,178,223
+apps/api/src/auth/routes.ts
+  s_3880d094056c71::t_d2380a46f21220 8,22,80-98
+apps/api/drizzle/0004_graceful_the_twelve.sql
+  s_3880d094056c71::t_d2380a46f21220 1-8
+apps/game/src/App.tsx
+  s_3880d094056c71::t_3af7f59d69b195 59-60
+  s_3880d094056c71::t_c37b30d5513b3e 4-5,15,22,26,47-49,57-58,61-62
+apps/api/drizzle/meta/0004_snapshot.json
+  s_3880d094056c71::t_de7f38f82df430 1-315
+apps/api/drizzle/meta/_journal.json
+  s_3880d094056c71::t_cc88f7db1e3ea3 32-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f526e88a58b9297317024e0b84c7ce89f461e71e",
+  "prompts": {},
+  "sessions": {
+    "s_3880d094056c71": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84405eaa-926e-4f51-b529-45006aeda8de",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Kiryl Hlazkou <kiryl.hlazkou@ventionteams.com>"
+    }
+  }
+}
