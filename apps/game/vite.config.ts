@@ -13,7 +13,8 @@ export default defineConfig(({ command }) => {
     server: {
       host: api.host,
       port: Number(env.DEV_PORT) || undefined,
-      proxy: { '/api': `http://${api.host}:${api.port}` },
+      // The browser's Host is kept: the API rejects a request whose Origin does not match it.
+      proxy: { '/api': { target: `http://${api.host}:${api.port}`, changeOrigin: false } },
     },
   };
 });

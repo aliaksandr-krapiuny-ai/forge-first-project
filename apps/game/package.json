@@ -6,6 +6,7 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@holiday-invaders/shared": "*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

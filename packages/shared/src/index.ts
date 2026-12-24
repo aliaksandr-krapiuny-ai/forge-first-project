@@ -1,4 +1,129 @@
 /** Types and schemas used by both the API and the web apps. */
+import { z } from 'zod';
+
 export interface HealthResponse {
   status: 'ok';
+}
+
+export const PASSWORD_MIN = 8;
+export const PASSWORD_MAX = 128;
+export const DISPLAY_NAME_MIN = 3;
+export const DISPLAY_NAME_MAX = 20;
+const EMAIL_MAX = 254;
+/** Login takes no longer value: it would only cost hashing time. */
+const LOGIN_PASSWORD_MAX = 1024;
+
+/** The API answers with these codes; the web app turns them into sentences. */
+export const errorCodes = [
+  'invalid_input',
+  'conflict',
+  'bad_credentials',
+  'unauthorized',
+  'forbidden_origin',
+  'not_found',
+  'internal',
+  'email_required',
+  'email_invalid',
+  'email_taken',
+  'password_required',
+  'password_short',
+  'password_long',
+  'password_common',
+  'name_length',
+  'name_invalid',
+  'name_taken',
+] as const;
+
+export type ErrorCode = (typeof errorCodes)[number];
+
+/** Characters, not UTF-16 units: an emoji counts as one. */
+const length = (value: string) => [...value].length;
+
+// Control, format, unassigned and other characters that show nothing, and every space but U+0020.
+const INVISIBLE = /[\p{C}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]|(?! )\p{Zs}/u;
+
+const emailText = z.string('email_required').trim().toLowerCase().min(1, 'email_required');
+
+export const emailSchema = emailText.pipe(z.email('email_invalid').max(EMAIL_MAX, 'email_invalid'));
+
+/** The common-password list is checked by the API only. */
+export const newPasswordSchema = z
+  .string('password_required')
+  // The same password typed on another keyboard or system must hash the same.
+  .normalize('NFC')
+  .min(1, { error: 'password_required', abort: true })
+  .refine((value) => length(value) >= PASSWORD_MIN, 'password_short')
+  .refine((value) => length(value) <= PASSWORD_MAX, 'password_long');
+
+export const displayNameSchema = z
+  .string('name_length')
+  .normalize('NFC')
+  .trim()
+  // Repeated spaces show as one in a page, so two such names would look the same.
+  .overwrite((value) => value.replace(/ {2,}/g, ' '))
+  .refine((value) => !INVISIBLE.test(value), { error: 'name_invalid', abort: true })
+  .refine(
+    (value) => length(value) >= DISPLAY_NAME_MIN && length(value) <= DISPLAY_NAME_MAX,
+    { error: 'name_length', abort: true },
+  )
+  // Combining marks alone show nothing to read.
+  .refine((value) => /[\p{L}\p{N}\p{S}\p{P}]/u.test(value), 'name_invalid');
+
+export const registerRequestSchema = z.object({
+  email: emailSchema,
+  password: newPasswordSchema,
+  displayName: displayNameSchema,
+});
+
+// Login does not apply the registration rules: a wrong value is just a wrong value.
+export const loginRequestSchema = z.object({
+  // No rule of registration, only what keeps the request safe: the database refuses NUL.
+  email: emailText
+    .max(EMAIL_MAX, 'email_invalid')
+    .refine((value) => !value.includes('\u0000'), 'email_invalid'),
+  password: z
+    .string('password_required')
+    .normalize('NFC')
+    .min(1, 'password_required')
+    .max(LOGIN_PASSWORD_MAX, 'password_long'),
+});
+
+export const availabilityRequestSchema = z.object({ name: displayNameSchema });
+
+export const availabilityResponseSchema = z.object({ available: z.boolean() });
+
+/** The logged-in Player, as told to that Player. */
+export const playerSchema = z.object({
+  id: z.string(),
+  displayName: z.string().nullable(),
+});
+
+export const playerResponseSchema = z.object({ player: playerSchema });
+
+export const fieldErrorsSchema = z.partialRecord(
+  z.enum(['email', 'password', 'displayName', 'name']),
+  z.enum(errorCodes),
+);
+
+export const errorResponseSchema = z.object({
+  error: z.enum(errorCodes),
+  fields: fieldErrorsSchema.optional(),
+});
+
+export type RegisterRequest = z.input<typeof registerRequestSchema>;
+export type LoginRequest = z.input<typeof loginRequestSchema>;
+export type AvailabilityResponse = z.infer<typeof availabilityResponseSchema>;
+export type Player = z.infer<typeof playerSchema>;
+export type PlayerResponse = z.infer<typeof playerResponseSchema>;
+export type FieldErrors = z.infer<typeof fieldErrorsSchema>;
+export type ErrorResponse = z.infer<typeof errorResponseSchema>;
+
+/** The first error code of each field that failed. */
+export function fieldErrorsOf(error: z.ZodError): FieldErrors {
+  const fields: Record<string, ErrorCode> = {};
+  for (const issue of error.issues) {
+    const field = String(issue.path[0] ?? '');
+    if (field) fields[field] ??= issue.message as ErrorCode;
+  }
+  return fields;
 }

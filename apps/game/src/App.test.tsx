@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App.tsx';
 import { strings } from './strings.ts';
+import { fakeApi } from './test/fakeApi.ts';
 
 const CURRENT_CHROME =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36';
@@ -41,17 +42,26 @@ beforeEach(() => {
   setInput(false);
   setUserAgent(CURRENT_CHROME);
   setViewport(1280, 720);
+  fakeApi();
+  window.history.replaceState(null, '', '/login');
 });
+
+/** The page appears once the session has been checked. */
+async function openApp() {
+  render(<App />);
+  await screen.findByRole('button', { name: strings.logIn, hidden: true });
+}
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   window.sessionStorage.clear();
 });
 
 describe('device rule', () => {
-  it('shows the normal page at 1280×720', () => {
-    render(<App />);
+  it('shows the normal page at 1280×720', async () => {
+    await openApp();
     expect(title()).not.toBeNull();
     expect(deviceNotice()).toBeNull();
     expect(banner()).toBeNull();
@@ -60,10 +70,10 @@ describe('device rule', () => {
   it.each([
     [1279, 720],
     [1280, 719],
-  ])('shows only the notice at %i×%i and restores the page on resize', (width, height) => {
+  ])('shows only the notice at %i×%i and restores the page on resize', async (width, height) => {
     setUserAgent(OLD_CHROME);
     setViewport(width, height);
-    render(<App />);
+    await openApp();
     expect(deviceNotice()).not.toBeNull();
     expect(title()).toBeNull();
     expect(screen.queryByRole('button', { name: strings.dismiss })).toBeNull();
@@ -73,16 +83,16 @@ describe('device rule', () => {
     expect(title()).not.toBeNull();
   });
 
-  it('shows only the notice on a phone or tablet, even with a large viewport', () => {
+  it('shows only the notice on a phone or tablet, even with a large viewport', async () => {
     setInput(true);
     setViewport(1366, 1024);
-    render(<App />);
+    await openApp();
     expect(deviceNotice()).not.toBeNull();
     expect(title()).toBeNull();
   });
 
-  it('shows the notice when the primary input changes', () => {
-    render(<App />);
+  it('shows the notice when the primary input changes', async () => {
+    await openApp();
     expect(deviceNotice()).toBeNull();
 
     isHandheld = true;
@@ -91,18 +101,18 @@ describe('device rule', () => {
     expect(title()).toBeNull();
   });
 
-  it('shows the normal page on a touch laptop with a fine pointer', () => {
+  it('shows the normal page on a touch laptop with a fine pointer', async () => {
     setViewport(1920, 1080);
-    render(<App />);
+    await openApp();
     expect(title()).not.toBeNull();
     expect(deviceNotice()).toBeNull();
   });
 });
 
 describe('browser banner', () => {
-  it('shows with the page and stays dismissed for the session', () => {
+  it('shows with the page and stays dismissed for the session', async () => {
     setUserAgent(OLD_CHROME);
-    render(<App />);
+    await openApp();
     expect(banner()).not.toBeNull();
     expect(title()).not.toBeNull();
 
@@ -110,11 +120,20 @@ describe('browser banner', () => {
     expect(banner()).toBeNull();
 
     cleanup();
-    render(<App />);
+    await openApp();
     expect(banner()).toBeNull();
   });
 
-  it('can be dismissed when storage is blocked', () => {
+  it('shows on Mode Select too', async () => {
+    setUserAgent(OLD_CHROME);
+    fakeApi().logIn();
+    window.history.replaceState(null, '', '/');
+    render(<App />);
+    await screen.findByRole('button', { name: strings.logOut });
+    expect(banner()).not.toBeNull();
+  });
+
+  it('can be dismissed when storage is blocked', async () => {
     setUserAgent(OLD_CHROME);
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('blocked');
@@ -122,7 +141,7 @@ describe('browser banner', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('blocked');
     });
-    render(<App />);
+    await openApp();
     fireEvent.click(screen.getByRole('button', { name: strings.dismiss }));
     expect(banner()).toBeNull();
 
