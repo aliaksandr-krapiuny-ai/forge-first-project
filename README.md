@@ -33,6 +33,16 @@ they share the database folder.
 
 After you pull changes, run `npm install` and `npm run setup` again.
 
+## Accounts
+
+A visitor registers with an email, a password and a Display Name, or logs in; every other page needs a
+session. Accounts and sessions are kept in the local database and no email is sent. The session cookie
+ends when the browser closes. Passwords are stored only as Argon2id hashes.
+
+Every `/api` route needs a session unless it is declared public (`config: { public: true }`), and a
+request whose `Origin` is another site is rejected. Other API modules get the logged-in Player from
+`currentPlayer(request)` in `apps/api/src/auth`.
+
 ## Configuration
 
 `npm run setup` copies `.env.example` to `.env` and never overwrites an existing `.env`.
@@ -57,5 +67,5 @@ After a change to `apps/api/src/db/schema.ts`, create a migration with
 | `apps/game`          | Game web app (React, Vite)               |
 | `apps/admin`         | Admin web app (placeholder)              |
 | `apps/api`           | API (Fastify, Drizzle, PGlite)           |
-| `packages/shared`    | Types shared by the API and the web apps |
+| `packages/shared`    | Types and schemas shared by the API and the web apps |
 | `packages/game-data` | Game data (placeholder)                  |

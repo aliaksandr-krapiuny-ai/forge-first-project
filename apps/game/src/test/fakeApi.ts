@@ -1,0 +1,67 @@
+import { vi } from 'vitest';
+
+/** Stands in for the API behind `fetch`: one Player, logged in or not. */
+export function fakeApi() {
+  let loggedIn = false;
+  const player = { id: 'p1', displayName: 'Dana' };
+
+  const server = {
+    down: false,
+    takenNames: new Set<string>(),
+    /** Fixed answers by "METHOD /path", instead of the normal ones. */
+    answers: new Map<string, [number, unknown]>(),
+    calls: [] as string[],
+    /** Answers of these calls wait until the returned function is called. */
+    held: new Map<string, Promise<void>>(),
+    hold(call: string) {
+      let release!: () => void;
+      server.held.set(call, new Promise<void>((resolve) => (release = resolve)));
+      return () => {
+        server.held.delete(call);
+        release();
+      };
+    },
+    answer: (call: string, status: number, body: unknown) =>
+      void server.answers.set(call, [status, body]),
+    logIn: () => void (loggedIn = true),
+    logOut: () => void (loggedIn = false),
+  };
+
+  function respond(call: string, url: URL): [number, unknown] {
+    const fixed = server.answers.get(call);
+    if (fixed) return fixed;
+    switch (call) {
+      case 'POST /api/auth/register':
+      case 'POST /api/auth/login':
+        loggedIn = true;
+        return [200, { player }];
+      case 'POST /api/auth/logout':
+      case 'GET /api/auth/me': {
+        if (!loggedIn) return [401, { error: 'unauthorized' }];
+        if (call === 'GET /api/auth/me') return [200, { player }];
+        loggedIn = false;
+        return [204, null];
+      }
+      case 'GET /api/auth/display-name-availability': {
+        const name = url.searchParams.get('name')!.toLowerCase();
+        return [200, { available: !server.takenNames.has(name) }];
+      }
+      default:
+        throw new Error(`Unexpected request: ${call}`);
+    }
+  }
+
+  vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
+    const url = new URL(path, 'http://localhost');
+    const call = `${init?.method ?? 'GET'} ${url.pathname}`;
+    server.calls.push(call);
+    if (server.down) throw new TypeError('Failed to fetch');
+    const [status, body] = respond(call, url);
+    await server.held.get(call);
+    return new Response(body === null ? null : JSON.stringify(body), { status });
+  });
+
+  return server;
+}
+
+export type FakeApi = ReturnType<typeof fakeApi>;

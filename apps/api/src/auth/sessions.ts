@@ -1,0 +1,60 @@
+import { createHash, randomBytes } from 'node:crypto';
+import type { Player } from '@holiday-invaders/shared';
+import { eq } from 'drizzle-orm';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { Database } from '../db/client.ts';
+import { accounts, sessions } from '../db/schema.ts';
+
+export const SESSION_COOKIE = 'session';
+
+const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+
+// No Expires or Max-Age: the cookie ends when the browser closes.
+const cookieOptions = (request: FastifyRequest) => ({
+  path: '/',
+  httpOnly: true,
+  sameSite: 'lax' as const,
+  secure: request.protocol === 'https',
+});
+
+/** Deletes the session named by the request's cookie, if there is one. */
+export async function deleteSession(database: Database, request: FastifyRequest) {
+  const token = request.cookies[SESSION_COOKIE];
+  if (token) await database.db.delete(sessions).where(eq(sessions.tokenHash, hashToken(token)));
+}
+
+/** Logs the Account in, replacing whatever session the browser had. */
+export async function startSession(
+  database: Database,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  accountId: string,
+) {
+  await deleteSession(database, request);
+  const token = randomBytes(32).toString('base64url');
+  await database.db.insert(sessions).values({ tokenHash: hashToken(token), accountId });
+  reply.setCookie(SESSION_COOKIE, token, cookieOptions(request));
+}
+
+export async function endSession(
+  database: Database,
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  await deleteSession(database, request);
+  reply.clearCookie(SESSION_COOKIE, cookieOptions(request));
+}
+
+export async function findSessionPlayer(
+  database: Database,
+  request: FastifyRequest,
+): Promise<Player | undefined> {
+  const token = request.cookies[SESSION_COOKIE];
+  if (!token) return undefined;
+  const [player] = await database.db
+    .select({ id: accounts.id, displayName: accounts.displayName })
+    .from(sessions)
+    .innerJoin(accounts, eq(accounts.id, sessions.accountId))
+    .where(eq(sessions.tokenHash, hashToken(token)));
+  return player;
+}
