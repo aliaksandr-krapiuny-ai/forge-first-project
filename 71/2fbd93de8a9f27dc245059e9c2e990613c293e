@@ -1,0 +1,35 @@
+apps/game/src/App.tsx
+  s_3880d094056c71::t_de11ca1d943833 6,20,134-135,138
+apps/game/src/pages/LoginPage.tsx
+  s_3880d094056c71::t_5e9e25504777b5 12,75-77
+apps/game/src/play/PlayPage.tsx
+  s_3880d094056c71::t_9582a11daab95c 1-106
+apps/game/src/play/draw.ts
+  s_3880d094056c71::t_e6492fd00626bb 1-167
+apps/game/src/play/game.test.ts
+  s_3880d094056c71::t_bce0f2fb1d5535 1-88
+apps/game/src/play/game.ts
+  s_3880d094056c71::t_d83ad74839cfa8 1-373
+apps/game/src/play/play.css
+  s_3880d094056c71::t_0061251dbc671b 1-25
+apps/game/src/router.ts
+  s_3880d094056c71::t_4ff26c90bcf639 43-44
+apps/game/src/strings.ts
+  s_3880d094056c71::t_ded810e0268c3c 43-49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "712fbd93de8a9f27dc245059e9c2e990613c293e",
+  "prompts": {},
+  "sessions": {
+    "s_3880d094056c71": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84405eaa-926e-4f51-b529-45006aeda8de",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Kiryl Hlazkou <kiryl.hlazkou@ventionteams.com>"
+    }
+  }
+}
