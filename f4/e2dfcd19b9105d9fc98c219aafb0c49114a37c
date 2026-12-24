@@ -1,0 +1,83 @@
+README.md
+  s_3880d094056c71::t_9302985ba6e31f 36-45,70
+apps/api/drizzle/0001_accounts.sql
+  s_3880d094056c71::t_4a88d9d10176fd 1-19
+apps/api/drizzle/meta/0001_snapshot.json
+  s_3880d094056c71::t_2fbdd6807b8657 1-182
+apps/api/drizzle/meta/_journal.json
+  s_3880d094056c71::t_6942c4dfa9ead2 11-17
+apps/api/package.json
+  s_3880d094056c71::t_1049d69fe0d3fe 11,14-15
+apps/api/src/app.ts
+  s_3880d094056c71::t_240563aa466ca6 5,18-21,26,28-39
+apps/api/src/auth/auth.test.ts
+  s_3880d094056c71::t_24d180f8408525 1-313
+apps/api/src/auth/current-player.ts
+  s_3880d094056c71::t_83a2e2e80ffc94 1-20
+apps/api/src/auth/index.ts
+  s_3880d094056c71::t_42b4d83ca740f0 1-55
+apps/api/src/auth/password.ts
+  s_3880d094056c71::t_d2b995930138c0 1-24
+apps/api/src/auth/routes.ts
+  s_3880d094056c71::t_7c9dfe36caa795 1-108
+apps/api/src/auth/sessions.ts
+  s_3880d094056c71::t_54c0f96960716e 1-60
+apps/api/src/db/schema.ts
+  s_3880d094056c71::t_b25c6d817e7c8e 1-2,4,9-37
+apps/game/package.json
+  s_3880d094056c71::t_beae5d8b5dca13 9
+apps/game/src/App.test.tsx
+  s_3880d094056c71::t_9c938f8018ded0 5,45-46,49-54,58,63-64,73,76,86,89,94-95,104,106,113,115,123,127-136,144
+apps/game/src/App.tsx
+  s_3880d094056c71::t_6a9eec52d02ed9 1,3-65,70
+apps/game/src/api.ts
+  s_3880d094056c71::t_81b971e5a92416 1-66
+apps/game/src/pages/LoginPage.tsx
+  s_3880d094056c71::t_d1797ad37d1b66 1-110
+apps/game/src/pages/ModeSelectPage.tsx
+  s_3880d094056c71::t_7e39e2a605cf80 1-49
+apps/game/src/pages/RegisterPage.tsx
+  s_3880d094056c71::t_2a4e9dca1fcc48 1-127
+apps/game/src/pages/pages.test.tsx
+  s_3880d094056c71::t_83f2b676edf510 1-405
+apps/game/src/pages/parts.tsx
+  s_3880d094056c71::t_0fd124e18ea72f 1-101
+apps/game/src/pages/useFocusField.ts
+  s_3880d094056c71::t_278fb341e7c4ad 1-18
+apps/game/src/router.ts
+  s_3880d094056c71::t_42260d1b99e51f 1-48
+apps/game/src/session.ts
+  s_3880d094056c71::t_40952aead2d3cb 1-57
+apps/game/src/strings.ts
+  s_3880d094056c71::t_1e63d2a4cadccb 1-2,10-22,24-39
+apps/game/src/test/fakeApi.ts
+  s_3880d094056c71::t_e9b1f2c729746d 1-67
+apps/game/src/theme.css
+  s_3880d094056c71::t_4e5de28b35c142 7-11,22-23,47-72,74-79,83-171
+apps/game/vite.config.test.ts
+  s_3880d094056c71::t_8945794bc8aa6a 1-16
+apps/game/vite.config.ts
+  s_3880d094056c71::t_d244604cda1e58 16-17
+package-lock.json
+  s_3880d094056c71::t_d5530904140620 31,34-35,46,1068-1087,1305-1548,2367-2381,5039-5047,5052-5055
+packages/shared/package.json
+  s_3880d094056c71::t_955849ab53f6d5 5-8
+packages/shared/src/index.ts
+  s_3880d094056c71::t_6bf7b47a5e23ee 2-3,7-129
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f4e2dfcd19b9105d9fc98c219aafb0c49114a37c",
+  "prompts": {},
+  "sessions": {
+    "s_3880d094056c71": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84405eaa-926e-4f51-b529-45006aeda8de",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Kiryl Hlazkou <kiryl.hlazkou@ventionteams.com>"
+    }
+  }
+}
