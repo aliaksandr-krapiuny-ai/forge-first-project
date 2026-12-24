@@ -1,0 +1,6 @@
+{
+  "name": "@holiday-invaders/shared",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts"
+}
