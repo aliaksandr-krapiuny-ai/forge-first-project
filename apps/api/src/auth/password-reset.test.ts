@@ -16,9 +16,17 @@ vi.mock('./password.ts', async (importOriginal) => {
 });
 
 const APP_URL = 'http://game.test:3000';
-const DANA = { email: 'dana@example.com', password: 'tinsel-reindeer-42', displayName: 'Dana' };
+const DANA = {
+  email: 'dana@example.com',
+  password: 'tinsel-reindeer-42',
+  displayName: 'Dana',
+  confirmAge: true,
+  acceptTerms: true,
+};
 const NEW_PASSWORD = 'sleigh-bells-77';
 const MINUTE = 60 * 1000;
+/** Mail is written after the answer; on a busy machine that can take over a second. */
+const MAIL_WAIT = { timeout: 15_000 };
 
 let database: Database;
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -88,7 +96,7 @@ async function requestLink(email = DANA.email) {
     const added = (await resetTokens()).filter((token) => !before.includes(token));
     expect(added).toHaveLength(1);
     return added[0]!;
-  });
+  }, MAIL_WAIT);
 }
 
 const account = async () => (await database.db.select().from(accounts))[0]!;
@@ -120,7 +128,10 @@ describe('forgot password', () => {
     expect(row!.expiresAt.getTime() - Date.now()).toBeGreaterThan(59 * MINUTE);
     expect(row!.expiresAt.getTime() - Date.now()).toBeLessThanOrEqual(60 * MINUTE);
 
-    await vi.waitFor(() => expect(printed.join('\n')).toContain('Reset your password'));
+    await vi.waitFor(
+      () => expect(printed.join('\n')).toContain('Reset your password'),
+      MAIL_WAIT,
+    );
     expectNotLogged(token);
   });
 
@@ -163,7 +174,7 @@ describe('forgot password', () => {
     }));
 
     expect((await forgot(DANA.email)).statusCode).toBe(204);
-    await vi.waitFor(() => expect(send).toHaveBeenCalled());
+    await vi.waitFor(() => expect(send).toHaveBeenCalled(), MAIL_WAIT);
     expect(await resetTokens()).toEqual([]);
     release();
     await app.close();
@@ -220,7 +231,7 @@ describe('reset password', () => {
 
   it('leaves other Accounts alone', async () => {
     await register();
-    const other = { email: 'pavel@example.com', password: 'mistletoe-99-x', displayName: 'Pavel' };
+    const other = { ...DANA, email: 'pavel@example.com', password: 'mistletoe-99-x', displayName: 'Pavel' };
     const session = sessionOf(await post('/api/auth/register', other));
     const mail = (await mails()).find((text) => text.includes(`To: ${other.email}`))!;
     const verifyToken = /verify-email\?token=([\w-]+)/.exec(mail)![1]!;

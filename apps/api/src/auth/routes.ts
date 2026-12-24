@@ -5,6 +5,7 @@ import {
   type FieldErrors,
   fieldErrorsOf,
   forgotPasswordRequestSchema,
+  LEGAL_VERSION,
   loginRequestSchema,
   type PlayerResponse,
   registerRequestSchema,
@@ -18,7 +19,7 @@ import { setImmediate } from 'node:timers/promises';
 import { eq, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Database } from '../db/client.ts';
-import { accounts } from '../db/schema.ts';
+import { acceptances, accounts } from '../db/schema.ts';
 import { currentPlayer } from './current-player.ts';
 import { hashPassword, isCommonPassword, verifyPassword } from './password.ts';
 import { findResetLink, resetPassword, sendPasswordResetEmail } from './password-reset.ts';
@@ -76,17 +77,25 @@ export function registerAuthRoutes(app: FastifyInstance, database: Database, mai
     const taken = await takenFields(email, displayName);
     if (Object.keys(taken).length > 0) return conflict(reply, taken);
 
-    // Another request may have taken the email or the name since the check above;
-    // the unique indexes then make this insert do nothing.
-    const [account] = await db
-      .insert(accounts)
-      .values({ email, displayName, passwordHash: await hashPassword(input.data.password) })
-      .onConflictDoNothing()
-      .returning({
-        id: accounts.id,
-        displayName: accounts.displayName,
-        verified: accounts.verified,
-      });
+    const passwordHash = await hashPassword(input.data.password);
+    // One transaction: no Account exists without its record of the accepted version.
+    const account = await db.transaction(async (tx) => {
+      // Another request may have taken the email or the name since the check above;
+      // the unique indexes then make this insert do nothing.
+      const [created] = await tx
+        .insert(accounts)
+        .values({ email, displayName, passwordHash })
+        .onConflictDoNothing()
+        .returning({
+          id: accounts.id,
+          displayName: accounts.displayName,
+          verified: accounts.verified,
+        });
+      if (created) {
+        await tx.insert(acceptances).values({ accountId: created.id, version: LEGAL_VERSION });
+      }
+      return created;
+    });
     if (!account) return conflict(reply, await takenFields(email, displayName));
 
     await startSession(database, request, reply, account.id);

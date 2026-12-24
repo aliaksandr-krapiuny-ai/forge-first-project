@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ADMIN_CONTACT, LEGAL_VERSION } from '@holiday-invaders/shared';
 import { App } from '../App.tsx';
 import { safeNext } from '../router.ts';
 import { strings } from '../strings.ts';
@@ -47,6 +48,13 @@ function fillRegistration(displayName = 'Dana') {
   type(strings.email, 'dana@example.com');
   type(strings.password, 'tinsel-reindeer-42');
   type(strings.displayName, displayName);
+  fireEvent.click(field(strings.confirmAge));
+  fireEvent.click(field(strings.acceptTerms));
+}
+
+function logOut() {
+  submit(strings.account);
+  submit(strings.logOut);
 }
 
 async function openLogin(at = '/login') {
@@ -61,14 +69,14 @@ function logIn() {
 }
 
 describe('registration', () => {
-  it('ends on Mode Select with the Display Name and Log out', async () => {
+  it('ends on Mode Select with the Display Name and Account', async () => {
     await openRegister();
     fillRegistration();
     submit(strings.register);
     expect(button(`${strings.register}${strings.busy}`).disabled).toBe(true);
 
     await heading('Dana');
-    expect(button(strings.logOut)).toBeDefined();
+    expect(button(strings.account)).toBeDefined();
     expect(address()).toBe('/');
   });
 
@@ -131,6 +139,259 @@ describe('registration', () => {
     submit(strings.hidePassword);
     expect(field(strings.password).type).toBe('password');
     expect(screen.getByText(strings.passwordHint)).toBeDefined();
+  });
+});
+
+const AGE_ERROR = 'Confirm that you are 16 or older.';
+const TERMS_ERROR = 'Accept the Terms of Use and Privacy Notice to register.';
+
+const describedText = (element: HTMLElement) =>
+  document.getElementById(element.getAttribute('aria-describedby')!)!.textContent;
+
+function expectLegalLinks() {
+  for (const [name, path] of [
+    [strings.privacyNotice, '/privacy'],
+    [strings.termsOfUse, '/terms'],
+  ]) {
+    const link = screen.getByRole('link', { name });
+    expect(link.getAttribute('href')).toBe(path);
+    expect(link.getAttribute('target')).toBe('_blank');
+  }
+}
+
+describe('consent', () => {
+  it('keeps the boxes ticked while the form is being sent', async () => {
+    await openRegister();
+    const release = server.hold('POST /api/auth/register');
+    fillRegistration();
+    submit(strings.register);
+    for (const label of [strings.confirmAge, strings.acceptTerms]) {
+      fireEvent.click(field(label));
+      expect(field(label).checked).toBe(true);
+    }
+    release();
+    await heading('Dana');
+  });
+
+  it('moves the focus to a box that is clicked', async () => {
+    await openRegister();
+    field(strings.password).focus();
+    fireEvent.click(field(strings.confirmAge));
+    expect(document.activeElement).toBe(field(strings.confirmAge));
+  });
+
+  it('has both boxes unchecked, and sends true for each once ticked', async () => {
+    await openRegister();
+    expect(field(strings.confirmAge).checked).toBe(false);
+    expect(field(strings.acceptTerms).checked).toBe(false);
+    fillRegistration();
+    submit(strings.register);
+    await heading('Dana');
+    expect(server.bodies.get('POST /api/auth/register')).toMatchObject({
+      confirmAge: true,
+      acceptTerms: true,
+    });
+  });
+
+  it.each([
+    ['the age', [strings.acceptTerms], [[strings.confirmAge, AGE_ERROR]]],
+    ['the Terms', [strings.confirmAge], [[strings.acceptTerms, TERMS_ERROR]]],
+    [
+      'both',
+      [],
+      [
+        [strings.confirmAge, AGE_ERROR],
+        [strings.acceptTerms, TERMS_ERROR],
+      ],
+    ],
+  ])('marks the boxes when %s is missing', async (_missing, ticked, errors) => {
+    await openRegister();
+    type(strings.email, 'dana@example.com');
+    type(strings.password, 'tinsel-reindeer-42');
+    type(strings.displayName, 'Dana');
+    for (const label of ticked) fireEvent.click(field(label));
+    submit(strings.register);
+
+    await waitFor(() => expect(document.activeElement).toBe(field(errors[0]![0]!)));
+    for (const [label, message] of errors) {
+      expect(field(label!).getAttribute('aria-invalid')).toBe('true');
+      expect(describedText(field(label!))).toBe(message);
+    }
+    expect(screen.getAllByRole('alert')).toHaveLength(errors.length);
+    expect(server.calls).not.toContain('POST /api/auth/register');
+
+    fireEvent.click(field(errors[0]![0]!));
+    expect(field(errors[0]![0]!).getAttribute('aria-invalid')).toBeNull();
+    expect(screen.queryByText(errors[0]![1]!)).toBeNull();
+  });
+
+  it('shows the field errors of the API on the boxes', async () => {
+    server.answer('POST /api/auth/register', 400, {
+      error: 'invalid_input',
+      fields: { confirmAge: 'age_required', acceptTerms: 'terms_required' },
+    });
+    await openRegister();
+    fillRegistration();
+    submit(strings.register);
+    await screen.findByText(AGE_ERROR);
+    expect(screen.getByText(TERMS_ERROR)).toBeDefined();
+    await waitFor(() => expect(document.activeElement).toBe(field(strings.confirmAge)));
+  });
+
+  it('does not take focus from a field when a box or a legal link is pressed', async () => {
+    await openRegister();
+    expect(fireEvent.mouseDown(screen.getByText(strings.confirmAge))).toBe(false);
+    expect(fireEvent.mouseDown(screen.getByRole('link', { name: strings.termsOfUse }))).toBe(false);
+  });
+
+  it('offers the legal links in a new tab on Registration', async () => {
+    await openRegister();
+    expectLegalLinks();
+  });
+
+  it('offers the legal links in a new tab on Login', async () => {
+    await openLogin();
+    expectLegalLinks();
+  });
+});
+
+describe('legal pages', () => {
+  const pages = [
+    ['/privacy', strings.privacyNotice],
+    ['/terms', strings.termsOfUse],
+  ];
+
+  it.each(pages)('shows %s without a session, as a draft', async (path, name) => {
+    open(path!);
+    const title = await heading(name!);
+    await waitFor(() => expect(document.activeElement).toBe(title));
+    expect(screen.getByText(strings.legalDraftNote(LEGAL_VERSION))).toBeDefined();
+    expect(address()).toBe(path);
+  });
+
+  it.each(pages)('shows %s with a session, without a redirect', async (path, name) => {
+    server.logIn();
+    open(path!);
+    await heading(name!);
+    await waitFor(() => expect(server.calls).toContain('GET /api/auth/me'));
+    await act(async () => {});
+    expect(address()).toBe(path);
+    expect(screen.queryByRole('heading', { name: 'Dana' })).toBeNull();
+  });
+
+  it.each(pages)('shows %s when the API cannot be reached', (path, name) => {
+    server.down = true;
+    open(path!);
+    expect(screen.getByRole('heading', { name })).toBeDefined();
+  });
+
+  it('lists what the Privacy Notice must say', async () => {
+    open('/privacy');
+    await heading(strings.privacyNotice);
+    const text = document.body.textContent!;
+    for (const part of [
+      'email',
+      'Display Name',
+      'Google account identifier',
+      'hash of your password',
+      'age confirmation',
+      'acceptance of the Terms',
+      'Checkpoints and scores',
+      'Run records',
+      'rejected score submissions',
+      'Moderation flags',
+      'Admin audit log',
+      'IP addresses',
+      'Usage events',
+      '90 days',
+      'at most 24 hours',
+      '24 months, pseudonymised',
+      '24 months without activity',
+      'deleted when the MVP ends',
+      'Legal basis',
+      ADMIN_CONTACT,
+    ]) {
+      expect(text).toContain(part);
+    }
+  });
+});
+
+describe('account menu', () => {
+  async function openMenu() {
+    server.logIn();
+    open('/');
+    await heading('Dana');
+    button(strings.account).focus();
+    // Enter and Space press a button: the browser turns both into a click.
+    fireEvent.click(button(strings.account));
+  }
+
+  const menu = () => screen.queryByRole('group', { name: strings.account });
+
+  it('is closed at first and says so', async () => {
+    server.logIn();
+    open('/');
+    await heading('Dana');
+    expect(button(strings.account).getAttribute('aria-expanded')).toBe('false');
+    expect(menu()).toBeNull();
+    expect(screen.queryByRole('button', { name: strings.logOut })).toBeNull();
+  });
+
+  it('shows the name, the contact, the legal links and Log out', async () => {
+    await openMenu();
+    expect(button(strings.account).getAttribute('aria-expanded')).toBe('true');
+    expect(menu()!.id).toBe(button(strings.account).getAttribute('aria-controls'));
+    expect(menu()!.textContent).toContain('Dana');
+    expect(menu()!.textContent).toContain(strings.requestDataCopy);
+    const mail = screen.getByRole('link', { name: ADMIN_CONTACT });
+    expect(mail.getAttribute('href')).toBe(`mailto:${ADMIN_CONTACT}`);
+    expectLegalLinks();
+    expect(button(strings.logOut).disabled).toBe(false);
+  });
+
+  it('closes on Esc and focuses Account', async () => {
+    await openMenu();
+    screen.getByRole('link', { name: strings.termsOfUse }).focus();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(menu()).toBeNull();
+    expect(document.activeElement).toBe(button(strings.account));
+    expect(button(strings.account).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('closes when Account is pressed again', async () => {
+    await openMenu();
+    fireEvent.click(button(strings.account));
+    expect(menu()).toBeNull();
+  });
+
+  it('moves through its items with the arrow keys', async () => {
+    await openMenu();
+    const items = [
+      screen.getByRole('link', { name: ADMIN_CONTACT }),
+      screen.getByRole('link', { name: strings.privacyNotice }),
+      screen.getByRole('link', { name: strings.termsOfUse }),
+      button(strings.logOut),
+    ];
+    items[0]!.focus();
+    for (const item of [...items.slice(1), items[0]!]) {
+      fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
+      expect(document.activeElement).toBe(item);
+    }
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(button(strings.logOut));
+  });
+
+  it('disables Log out while it runs and shows a failure inside the menu', async () => {
+    await openMenu();
+    server.answer('POST /api/auth/logout', 500, { error: 'internal' });
+    const release = server.hold('POST /api/auth/logout');
+    submit(strings.logOut);
+    expect(button(strings.logOut).disabled).toBe(true);
+    // Closed while the request runs: the failure still has to be seen.
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await act(async () => release());
+    expect(menu()!.contains(await screen.findByRole('alert'))).toBe(true);
+    expect(button(strings.logOut).disabled).toBe(false);
   });
 });
 
@@ -197,6 +458,8 @@ describe('next', () => {
     '/register?x=1',
     '/verify-email?token=x',
     '/link-expired',
+    '/privacy',
+    '/terms',
     '//',
     '/\\',
     '//[',
@@ -218,7 +481,7 @@ describe('logout', () => {
 
   it('opens the Login page, and Back shows it again', async () => {
     await openModeSelect();
-    submit(strings.logOut);
+    logOut();
     await screen.findByRole('button', { name: strings.logIn });
     expect(address()).toBe('/login');
 
@@ -231,7 +494,7 @@ describe('logout', () => {
   it('counts a session that has already ended as logged out', async () => {
     await openModeSelect();
     server.logOut();
-    submit(strings.logOut);
+    logOut();
     await screen.findByRole('button', { name: strings.logIn });
   });
 
@@ -301,7 +564,7 @@ describe('server unreachable', () => {
     open('/');
     await heading('Dana');
     server.down = true;
-    submit(strings.logOut);
+    logOut();
     await screen.findByText(strings.requestFailed);
 
     server.down = false;

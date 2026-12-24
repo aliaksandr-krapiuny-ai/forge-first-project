@@ -43,6 +43,32 @@ Every `/api` route needs a session unless it is declared public (`config: { publ
 request whose `Origin` is another site is rejected. Other API modules get the logged-in Player from
 `currentPlayer(request)` in `apps/api/src/auth`.
 
+Registration needs two confirmations: that the visitor is 16 or older, and that they accept the Terms
+of Use and Privacy Notice. Each new Account gets a row in the `acceptances` table with the accepted
+version (`LEGAL_VERSION` in `packages/shared`) and the time, written in the same transaction as the
+Account. The row is deleted with its Account.
+
+Mode Select has an **Account** menu with the Display Name, the contact for a copy of your data, the
+legal links and **Log out**.
+
+### Accounts from before the confirmations
+
+Accounts created before this change have no acceptance record. They are not deleted automatically and
+can still log in. To remove them, delete the whole game database: stop the server, delete the database
+folder (`data/db`, or what `DATABASE_DIR` in `.env` says) and run `npm run setup`. This removes every
+Account and session. The saved emails hold addresses too; delete the mail folder
+(`data/mail`, or what `MAIL_DIR` says) if wanted.
+
+## Privacy Notice and Terms of Use
+
+`/privacy` and `/terms` need no session and open in a new tab from the Login page, the Registration
+form and the Account menu. The texts are in `apps/game/src/pages/legal.ts`. They are **drafts, not yet
+reviewed by legal**, and say that all Release 1 data is deleted when the MVP ends. When a text changes
+in substance, raise `LEGAL_VERSION`.
+
+The Admin contact, `privacy-admin@example.com`, is a **placeholder** (`ADMIN_CONTACT` in
+`packages/shared`). Replace it with a real address before anyone is asked to write to it.
+
 ## Email: the test inbox
 
 No email leaves the computer. Each message is saved as an `.eml` file in the mail folder (`data/mail`

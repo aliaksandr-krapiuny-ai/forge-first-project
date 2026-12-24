@@ -11,7 +11,7 @@ import { api } from '../api.ts';
 import { BrowserBanner } from '../browser/BrowserBanner.tsx';
 import { FORGOT_PASSWORD_PATH, REGISTER_PATH } from '../router.ts';
 import { strings } from '../strings.ts';
-import { AppLink, Field, FormScreen, RetryNotice, SubmitButton } from './parts.tsx';
+import { AppLink, Field, FormScreen, LegalLinks, RetryNotice, SubmitButton } from './parts.tsx';
 import { useFocusField } from './useFocusField.ts';
 
 type Name = 'email' | 'password';
@@ -109,6 +109,7 @@ export function LoginPage({ onLogin }: { onLogin: (player: Player) => void }) {
           </AppLink>
           <AppLink to={REGISTER_PATH + window.location.search}>{strings.register}</AppLink>
         </div>
+        <LegalLinks />
       </FormScreen>
     </>
   );

@@ -9,7 +9,13 @@ import { accounts, emailTokens } from '../db/schema.ts';
 import { createMailer } from '../mail/index.ts';
 
 const APP_URL = 'http://game.test:3000';
-const DANA = { email: 'dana@example.com', password: 'tinsel-reindeer-42', displayName: 'Dana' };
+const DANA = {
+  email: 'dana@example.com',
+  password: 'tinsel-reindeer-42',
+  displayName: 'Dana',
+  confirmAge: true,
+  acceptTerms: true,
+};
 const HOUR = 60 * 60 * 1000;
 
 let database: Database;
@@ -173,17 +179,18 @@ describe('resend', () => {
 
   it('sends a new link, then none for 60 seconds', async () => {
     const { session } = await register();
+    // A clock that stands still, so that a slow machine does not change the seconds left.
+    later(0);
     // The registration email starts no cooldown.
     const sent = await resend(session);
     expect(sent.json()).toEqual({ verified: false, retryAfterSeconds: 60 });
     expect(await mails()).toHaveLength(2);
 
-    later(20_000);
+    vi.setSystemTime(Date.now() + 20_000);
     const early = await resend(session);
     expect(early.statusCode).toBe(429);
     expect(early.json().error).toBe('resend_cooldown');
-    expect(early.json().retryAfterSeconds).toBeGreaterThanOrEqual(39);
-    expect(early.json().retryAfterSeconds).toBeLessThanOrEqual(40);
+    expect(early.json().retryAfterSeconds).toBe(40);
     expect(await mails()).toHaveLength(2);
 
     vi.useRealTimers();

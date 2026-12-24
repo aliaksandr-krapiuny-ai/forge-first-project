@@ -51,6 +51,12 @@ async function openModeSelect() {
   await screen.findByRole('heading', { name: 'Dana' });
 }
 
+/** Ticks the age and Terms boxes of the Registration form. */
+function confirm() {
+  fireEvent.click(screen.getByLabelText(strings.confirmAge));
+  fireEvent.click(screen.getByLabelText(strings.acceptTerms));
+}
+
 async function registerDana() {
   open('/register');
   await screen.findByLabelText(strings.displayName);
@@ -59,6 +65,7 @@ async function registerDana() {
   type(strings.email, 'dana@example.com');
   type(strings.password, 'tinsel-reindeer-42');
   type(strings.displayName, 'Dana');
+  confirm();
   fireEvent.click(button(strings.register));
   await screen.findByRole('heading', { name: 'Dana' });
 }
@@ -86,6 +93,7 @@ describe('verify-email banner', () => {
       target: { value: 'tinsel-reindeer-42' },
     });
     fireEvent.change(screen.getByLabelText(strings.displayName), { target: { value: 'Dana' } });
+    confirm();
     fireEvent.click(button(strings.register));
     await screen.findByText(strings.verifyBanner);
     expect(status()).toBe('');
@@ -152,6 +160,7 @@ describe('verify-email banner', () => {
   it('forgets the registration note at logout', async () => {
     await registerDana();
     await waitFor(() => expect(status()).toBe(strings.emailSentToInbox));
+    fireEvent.click(button(strings.account));
     fireEvent.click(button(strings.logOut));
     fireEvent.change(await screen.findByLabelText(strings.email), {
       target: { value: 'dana@example.com' },
@@ -191,7 +200,8 @@ describe('verification landing', () => {
     const message = await screen.findByRole('heading', {
       name: 'Email verified — play a mode to join the Leaderboard.',
     });
-    expect(document.activeElement).toBe(message);
+    // Focus comes in an effect, which may run after the heading is already found.
+    await waitFor(() => expect(document.activeElement).toBe(message));
     expect(calls(VERIFY)).toBe(1);
 
     fireEvent.click(screen.getByRole('link', { name: strings.continue }));

@@ -68,7 +68,8 @@ describe('Forgot password', () => {
     const confirmation = await heading(
       "If an account exists for this email, we've sent a reset link.",
     );
-    expect(document.activeElement).toBe(confirmation);
+    // Focus comes in an effect, which may run after the heading is already found.
+    await waitFor(() => expect(document.activeElement).toBe(confirmation));
     expect(screen.getByText('Email sent to the test inbox on this computer.')).toBeDefined();
     expect(server.bodies.get(FORGOT)).toEqual({ email: 'nobody@example.com' });
     expect(address()).toBe('/forgot-password');
