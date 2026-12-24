@@ -4,19 +4,29 @@ import { sql } from 'drizzle-orm';
 import Fastify from 'fastify';
 import { registerAuth } from './auth/index.ts';
 import type { Database } from './db/client.ts';
+import type { Mailer } from './mail/index.ts';
 
 export interface AppOptions {
   database: Database;
+  mailer: Mailer;
+  /** Base address of the links in emails. */
+  appUrl: string;
   /** Folder of the built game. Left out in tests that only call the API. */
   staticDir?: string;
   logger?: boolean;
 }
 
-export async function buildApp({ database, staticDir, logger = false }: AppOptions) {
+export async function buildApp({
+  database,
+  mailer,
+  appUrl,
+  staticDir,
+  logger = false,
+}: AppOptions) {
   const app = Fastify({ logger });
 
   // First, so that every route added after it is protected unless it says otherwise.
-  await registerAuth(app, database);
+  await registerAuth(app, database, { mailer, appUrl });
 
   app.get('/api/health', { config: { public: true } }, async (): Promise<HealthResponse> => {
     await database.db.execute(sql`select 1`);

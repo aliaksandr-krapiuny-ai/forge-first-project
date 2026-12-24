@@ -34,6 +34,7 @@ const env = (port: number, databaseDir: string) => ({
   HOST: '127.0.0.1',
   PORT: String(port),
   DATABASE_DIR: databaseDir,
+  MAIL_DIR: join(root, 'mail'),
 });
 
 describe('server', () => {

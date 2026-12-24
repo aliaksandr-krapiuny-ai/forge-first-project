@@ -3,10 +3,11 @@ import { vi } from 'vitest';
 /** Stands in for the API behind `fetch`: one Player, logged in or not. */
 export function fakeApi() {
   let loggedIn = false;
-  const player = { id: 'p1', displayName: 'Dana' };
+  const player = { id: 'p1', displayName: 'Dana', verified: true };
 
   const server = {
     down: false,
+    player,
     takenNames: new Set<string>(),
     /** Fixed answers by "METHOD /path", instead of the normal ones. */
     answers: new Map<string, [number, unknown]>(),
@@ -32,9 +33,17 @@ export function fakeApi() {
     if (fixed) return fixed;
     switch (call) {
       case 'POST /api/auth/register':
+        loggedIn = true;
+        player.verified = false;
+        return [201, { player, verificationEmailSent: true }];
       case 'POST /api/auth/login':
         loggedIn = true;
         return [200, { player }];
+      case 'POST /api/auth/verify-email':
+        player.verified = true;
+        return [204, null];
+      case 'POST /api/auth/resend-verification':
+        return [200, { verified: false, retryAfterSeconds: 60 }];
       case 'POST /api/auth/logout':
       case 'GET /api/auth/me': {
         if (!loggedIn) return [401, { error: 'unauthorized' }];

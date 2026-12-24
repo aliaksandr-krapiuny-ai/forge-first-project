@@ -16,7 +16,11 @@ let app: Awaited<ReturnType<typeof buildApp>>;
 beforeEach(async () => {
   database = await openDatabase();
   await migrateDatabase(database);
-  app = await buildApp({ database });
+  app = await buildApp({
+    database,
+    mailer: { send: async () => {} },
+    appUrl: 'http://localhost:3000',
+  });
 });
 
 afterEach(async () => {
@@ -57,7 +61,10 @@ describe('register', () => {
     const response = await register({ ...DANA, email: '  Dana@Example.COM ', displayName: ' Dana ' });
     expect(response.statusCode).toBe(201);
     const { player } = playerResponseSchema.parse(response.json());
-    expect(response.json()).toEqual({ player: { id: player.id, displayName: 'Dana' } });
+    expect(response.json()).toEqual({
+      player: { id: player.id, displayName: 'Dana', verified: false },
+      verificationEmailSent: true,
+    });
     expect(response.headers['cache-control']).toBe('no-store');
 
     const [account] = await database.db.select().from(accounts);
@@ -65,7 +72,7 @@ describe('register', () => {
     expect(account!.passwordHash).toMatch(/^\$argon2id\$/);
 
     const me = await send('GET', '/api/auth/me', { token: tokenOf(response) });
-    expect(me.json()).toEqual({ player: { id: player.id, displayName: 'Dana' } });
+    expect(me.json()).toEqual({ player: { id: player.id, displayName: 'Dana', verified: false } });
   });
 
   it('sets a browser-session cookie and stores only the hash of its token', async () => {

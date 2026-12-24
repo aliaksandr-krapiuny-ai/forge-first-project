@@ -19,6 +19,8 @@ export const accounts = pgTable(
     /** Empty until onboarding gives the Account a name. */
     displayName: text('display_name'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Last resend of the verification email; empty until the first one. */
+    verificationResentAt: timestamp('verification_resent_at', { withTimezone: true }),
   },
   (table) => [uniqueIndex('accounts_display_name_unique').on(sql`lower(${table.displayName})`)],
 );
@@ -34,4 +36,20 @@ export const sessions = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index('sessions_account_id_index').on(table.accountId)],
+);
+
+/** Single-use links sent by email. */
+export const emailTokens = pgTable(
+  'email_tokens',
+  {
+    /** SHA-256 of the link's token; the token itself is never stored. */
+    tokenHash: text('token_hash').primaryKey(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    /** What the link does: 'verify'. */
+    purpose: text('purpose').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [index('email_tokens_account_id_index').on(table.accountId)],
 );

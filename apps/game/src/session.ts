@@ -53,5 +53,5 @@ export function useSession(address: string) {
     setSession(next ? { status: 'player', player: next } : { status: 'anonymous' });
   }, []);
 
-  return { session, set, retry };
+  return { session, set, retry, refresh: check };
 }

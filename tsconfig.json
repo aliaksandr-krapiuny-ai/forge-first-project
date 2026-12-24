@@ -3,5 +3,5 @@
   "compilerOptions": {
     "allowJs": true
   },
-  "include": ["vitest.config.ts", "scripts", "packages/*/src"]
+  "include": ["vitest.config.ts", "playwright.config.ts", "e2e", "scripts", "packages/*/src"]
 }

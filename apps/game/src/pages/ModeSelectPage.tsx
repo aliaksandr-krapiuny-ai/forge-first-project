@@ -4,14 +4,18 @@ import { api } from '../api.ts';
 import { BrowserBanner } from '../browser/BrowserBanner.tsx';
 import { strings } from '../strings.ts';
 import { RetryNotice } from './parts.tsx';
+import { VerifyEmailBanner } from './VerifyEmailBanner.tsx';
 
 interface Props {
   player: Player;
+  /** Registration has just sent the verification email. */
+  emailSent: boolean;
+  onVerified: () => void;
   onLoggedOut: () => void;
 }
 
 /** Placeholder home: the Holiday Mode tiles arrive with a later story. */
-export function ModeSelectPage({ player, onLoggedOut }: Props) {
+export function ModeSelectPage({ player, emailSent, onVerified, onLoggedOut }: Props) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -37,6 +41,17 @@ export function ModeSelectPage({ player, onLoggedOut }: Props) {
             <h1 ref={heading} tabIndex={-1}>
               {player.displayName}
             </h1>
+            {!player.verified && (
+              <VerifyEmailBanner
+                emailSent={emailSent}
+                onVerified={() => {
+                  onVerified();
+                  // The banner goes away with its button, which had the focus.
+                  heading.current?.focus();
+                }}
+                onSessionEnded={onLoggedOut}
+              />
+            )}
             {failed && <RetryNotice onRetry={logOut} />}
             <button type="button" className="button-secondary" disabled={busy} onClick={logOut}>
               {strings.logOut}

@@ -1,5 +1,5 @@
 import type { ErrorCode } from '@holiday-invaders/shared';
-import type { ComponentProps, MouseEvent, ReactNode } from 'react';
+import { type ComponentProps, type MouseEvent, type ReactNode, useEffect, useRef } from 'react';
 import { navigate } from '../router.ts';
 import { errorMessage, strings } from '../strings.ts';
 
@@ -7,7 +7,7 @@ import { errorMessage, strings } from '../strings.ts';
 // blur adds would move the target away before the click lands.
 export const keepFocus = (event: MouseEvent) => event.preventDefault();
 
-/** Login and Registration: the game title above one panel. */
+/** Login, Registration and the email link pages: the game title above one panel. */
 export function FormScreen({ children }: { children: ReactNode }) {
   return (
     <main className="screen">
@@ -66,10 +66,17 @@ export function SubmitButton({ busy, children }: { busy: boolean; children: stri
   );
 }
 
-export function AppLink({ to, children }: { to: string; children: string }) {
+interface AppLinkProps {
+  to: string;
+  children: string;
+  className?: string;
+}
+
+export function AppLink({ to, children, className }: AppLinkProps) {
   return (
     <a
       href={to}
+      className={className}
       onMouseDown={keepFocus}
       onClick={(event) => {
         // A modified click opens a new tab or window, as for any link.
@@ -80,6 +87,17 @@ export function AppLink({ to, children }: { to: string; children: string }) {
     >
       {children}
     </a>
+  );
+}
+
+/** What happened to an email link. It takes focus, so that it is read out. */
+export function ResultMessage({ children }: { children: string }) {
+  const message = useRef<HTMLHeadingElement>(null);
+  useEffect(() => message.current?.focus(), []);
+  return (
+    <h2 ref={message} tabIndex={-1} className="result">
+      {children}
+    </h2>
   );
 }
 
