@@ -1,9 +1,7 @@
 import type { Player } from '@holiday-invaders/shared';
-import { useEffect, useRef, useState } from 'react';
-import { api } from '../api.ts';
+import { useEffect, useRef } from 'react';
 import { BrowserBanner } from '../browser/BrowserBanner.tsx';
-import { strings } from '../strings.ts';
-import { RetryNotice } from './parts.tsx';
+import { AccountMenu } from './AccountMenu.tsx';
 import { VerifyEmailBanner } from './VerifyEmailBanner.tsx';
 
 interface Props {
@@ -16,21 +14,9 @@ interface Props {
 
 /** Placeholder home: the Holiday Mode tiles arrive with a later story. */
 export function ModeSelectPage({ player, emailSent, onVerified, onLoggedOut }: Props) {
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => heading.current?.focus(), []);
-
-  async function logOut() {
-    setBusy(true);
-    setFailed(false);
-    const result = await api.logout();
-    // 401: the session has already ended.
-    if (result.ok || (result.reason === 'rejected' && result.status === 401)) return onLoggedOut();
-    setBusy(false);
-    setFailed(true);
-  }
 
   return (
     <>
@@ -52,10 +38,7 @@ export function ModeSelectPage({ player, emailSent, onVerified, onLoggedOut }: P
                 onSessionEnded={onLoggedOut}
               />
             )}
-            {failed && <RetryNotice onRetry={logOut} />}
-            <button type="button" className="button-secondary" disabled={busy} onClick={logOut}>
-              {strings.logOut}
-            </button>
+            <AccountMenu displayName={player.displayName} onLoggedOut={onLoggedOut} />
           </div>
         </div>
       </main>

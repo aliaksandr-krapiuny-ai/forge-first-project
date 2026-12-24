@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { DeviceGate } from './device/DeviceGate.tsx';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage.tsx';
+import { privacyNotice, termsOfUse } from './pages/legal.ts';
+import { LegalPage } from './pages/LegalPage.tsx';
 import { LinkExpiredPage, ResetLinkExpiredPage } from './pages/LinkExpiredPage.tsx';
 import { LoginPage } from './pages/LoginPage.tsx';
 import { ModeSelectPage } from './pages/ModeSelectPage.tsx';
@@ -10,15 +12,18 @@ import { ResetPasswordPage } from './pages/ResetPasswordPage.tsx';
 import { VerifyEmailPage } from './pages/VerifyEmailPage.tsx';
 import {
   FORGOT_PASSWORD_PATH,
+  isLegalPath,
   isLinkPath,
   isPublicPath,
   LOGIN_PATH,
   loginAddress,
   navigate,
   pageState,
+  PRIVACY_PATH,
   REGISTER_PATH,
   RESET_PASSWORD_PATH,
   safeNext,
+  TERMS_PATH,
   useAddress,
   VERIFY_EMAIL_PATH,
 } from './router.ts';
@@ -39,13 +44,21 @@ function Pages() {
   // Where this visitor belongs instead, if not on this page.
   let redirect: string | undefined;
   if (session.status === 'player' && isPublic) redirect = safeNext(search);
-  if (session.status === 'anonymous' && !isPublic && !isLink) redirect = loginAddress(address);
+  if (session.status === 'anonymous' && !isPublic && !isLink && !isLegalPath(pathname)) {
+    redirect = loginAddress(address);
+  }
 
   useEffect(() => {
     if (redirect !== undefined) navigate(redirect, { replace: true });
   }, [redirect]);
 
   const hasSession = session.status === 'player';
+
+  // Before the session check: the legal pages also show when the API cannot be reached.
+  if (isLegalPath(pathname)) {
+    const content = pathname === PRIVACY_PATH ? privacyNotice : termsOfUse;
+    return <LegalPage key={pathname} content={content} />;
+  }
 
   // Stays mounted while the session is checked, so that the token is sent only once.
   if (pathname === VERIFY_EMAIL_PATH) {

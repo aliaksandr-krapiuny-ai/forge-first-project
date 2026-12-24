@@ -1,4 +1,4 @@
-import type { ErrorCode } from '@holiday-invaders/shared';
+import { type ErrorCode, MINIMUM_AGE } from '@holiday-invaders/shared';
 
 /** All user-facing copy, English only in Release 1. */
 export const strings = {
@@ -13,6 +13,14 @@ export const strings = {
   logIn: 'Log in',
   register: 'Register',
   logOut: 'Log out',
+  account: 'Account',
+  requestDataCopy: 'Request a copy of your data',
+  privacyNotice: 'Privacy Notice',
+  termsOfUse: 'Terms of Use',
+  confirmAge: `I am ${MINIMUM_AGE} or older.`,
+  acceptTerms: 'I accept the Terms of Use and Privacy Notice.',
+  legalDraftNote: (version: string) =>
+    `Version ${version}. Draft, not yet reviewed by legal. All Release 1 data is deleted when the MVP ends.`,
   showPassword: 'Show',
   hidePassword: 'Hide',
   busy: '…',
@@ -59,6 +67,8 @@ const errorMessages: Partial<Record<ErrorCode, string>> = {
   name_length: 'Use 3–20 characters.',
   name_invalid: 'Please choose a different name.',
   name_taken: 'That name is taken.',
+  age_required: `Confirm that you are ${MINIMUM_AGE} or older.`,
+  terms_required: 'Accept the Terms of Use and Privacy Notice to register.',
 };
 
 /** The sentence for a field's error code. */

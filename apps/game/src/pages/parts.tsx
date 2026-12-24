@@ -1,19 +1,25 @@
 import type { ErrorCode } from '@holiday-invaders/shared';
 import { type ComponentProps, type MouseEvent, type ReactNode, useEffect, useRef } from 'react';
-import { navigate, type PageState } from '../router.ts';
+import { navigate, type PageState, PRIVACY_PATH, TERMS_PATH } from '../router.ts';
 import { errorMessage, strings } from '../strings.ts';
 
 // Pressing the mouse on a button or link must not blur the field first: the error that
 // blur adds would move the target away before the click lands.
 export const keepFocus = (event: MouseEvent) => event.preventDefault();
 
-/** Login, Registration and the email link pages: the game title above one panel. */
-export function FormScreen({ children }: { children: ReactNode }) {
+/** Login, Registration, the email link and legal pages: the game title above one panel. */
+export function FormScreen({
+  children,
+  panelClassName,
+}: {
+  children: ReactNode;
+  panelClassName?: string;
+}) {
   return (
     <main className="screen">
       <div className="screen-content">
         <h1>{strings.gameTitle}</h1>
-        <div className="panel">{children}</div>
+        <div className={panelClassName ? `panel ${panelClassName}` : 'panel'}>{children}</div>
       </div>
     </main>
   );
@@ -53,6 +59,57 @@ export function Field({ id, label, error, hint, addon, ...input }: FieldProps) {
           {errorMessage(error)}
         </p>
       )}
+    </div>
+  );
+}
+
+interface CheckboxProps extends Omit<ComponentProps<'input'>, 'type'> {
+  id: string;
+  label: string;
+  error?: ErrorCode;
+}
+
+/** A checkbox with its label to the right and its error under it. */
+export function Checkbox({ id, label, error, ...input }: CheckboxProps) {
+  return (
+    <div className="field">
+      {/* A press must not blur a field first: its new error would move the box away. */}
+      <label className="check" htmlFor={id} onMouseDown={keepFocus}>
+        <input
+          {...input}
+          type="checkbox"
+          // The label keeps a press from moving the focus, so the click moves it here:
+          // else the next key would still go to the field that had it.
+          onClick={(event) => event.currentTarget.focus()}
+          id={id}
+          name={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+        />
+        {label}
+      </label>
+      {error && (
+        <p id={`${id}-error`} className="error" role="alert">
+          {errorMessage(error)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Privacy Notice and Terms of Use. A new tab, so that a form keeps its input. */
+export function LegalLinks() {
+  const links = [
+    [PRIVACY_PATH, strings.privacyNotice],
+    [TERMS_PATH, strings.termsOfUse],
+  ];
+  return (
+    <div className="links">
+      {links.map(([to, label]) => (
+        <a key={to} href={to} target="_blank" rel="noopener" onMouseDown={keepFocus}>
+          {label}
+        </a>
+      ))}
     </div>
   );
 }

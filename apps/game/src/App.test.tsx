@@ -129,7 +129,7 @@ describe('browser banner', () => {
     fakeApi().logIn();
     window.history.replaceState(null, '', '/');
     render(<App />);
-    await screen.findByRole('button', { name: strings.logOut });
+    await screen.findByRole('button', { name: strings.account });
     expect(banner()).not.toBeNull();
   });
 

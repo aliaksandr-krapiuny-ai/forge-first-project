@@ -28,6 +28,8 @@ test('reset a forgotten password, and open the link again', async ({ page, brows
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill('tinsel-reindeer-42');
   await page.getByLabel('Display Name').fill('Pavel');
+  await page.getByLabel('I am 16 or older.').check();
+  await page.getByLabel('I accept the Terms of Use and Privacy Notice.').check();
   await page.getByRole('button', { name: 'Register' }).click();
   await expect(page.getByRole('heading', { name: 'Pavel' })).toBeVisible();
 

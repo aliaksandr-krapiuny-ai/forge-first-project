@@ -1,24 +1,29 @@
 import { createHash } from 'node:crypto';
-import { playerResponseSchema } from '@holiday-invaders/shared';
+import { LEGAL_VERSION, playerResponseSchema } from '@holiday-invaders/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.ts';
 import { type Database, migrateDatabase, openDatabase } from '../db/client.ts';
-import { accounts, sessions } from '../db/schema.ts';
+import { acceptances, accounts, emailTokens, sessions } from '../db/schema.ts';
+import type { Message } from '../mail/index.ts';
 import { currentPlayer } from './index.ts';
 
 const HOST = 'localhost:3000';
 const PASSWORD = 'tinsel-reindeer-42';
-const DANA = { email: 'dana@example.com', password: PASSWORD, displayName: 'Dana' };
+const CONSENT = { confirmAge: true, acceptTerms: true };
+const DANA = { email: 'dana@example.com', password: PASSWORD, displayName: 'Dana', ...CONSENT };
 
 let database: Database;
+/** The emails of the current test. */
+let sent: Message[];
 let app: Awaited<ReturnType<typeof buildApp>>;
 
 beforeEach(async () => {
+  sent = [];
   database = await openDatabase();
   await migrateDatabase(database);
   app = await buildApp({
     database,
-    mailer: { send: async () => {} },
+    mailer: { send: async (message) => void sent.push(message) },
     appUrl: 'http://localhost:3000',
   });
 });
@@ -55,6 +60,7 @@ const tokenOf = (response: Awaited<ReturnType<typeof send>>) =>
 
 const accountCount = async () => (await database.db.select().from(accounts)).length;
 const sessionCount = async () => (await database.db.select().from(sessions)).length;
+const acceptanceRows = () => database.db.select().from(acceptances);
 
 describe('register', () => {
   it('creates the Account and a session', async () => {
@@ -73,6 +79,58 @@ describe('register', () => {
 
     const me = await send('GET', '/api/auth/me', { token: tokenOf(response) });
     expect(me.json()).toEqual({ player: { id: player.id, displayName: 'Dana', verified: false } });
+  });
+
+  it('records the accepted version and time, taking the version from the server', async () => {
+    const before = Date.now();
+    const response = await register({ ...DANA, version: '1999-01-01' });
+    expect(response.statusCode).toBe(201);
+    const [account] = await database.db.select().from(accounts);
+    const rows = await acceptanceRows();
+    expect(rows).toEqual([
+      { accountId: account!.id, version: LEGAL_VERSION, acceptedAt: account!.createdAt },
+    ]);
+    expect(rows[0]!.acceptedAt.getTime()).toBeGreaterThanOrEqual(before - 1000);
+    expect(rows[0]!.acceptedAt.getTime()).toBeLessThanOrEqual(Date.now() + 1000);
+  });
+
+  it('creates no Account when the acceptance cannot be recorded', async () => {
+    await database.client.exec('drop table acceptances');
+    expect((await register()).statusCode).toBe(500);
+    expect(await accountCount()).toBe(0);
+    expect(await sessionCount()).toBe(0);
+  });
+
+  it('deletes the acceptance with its Account', async () => {
+    await register();
+    await database.db.delete(accounts);
+    expect(await acceptanceRows()).toEqual([]);
+  });
+
+  const AGE = { confirmAge: 'age_required' };
+  const TERMS = { acceptTerms: 'terms_required' };
+
+  it.each([
+    [{ confirmAge: false }, AGE],
+    [{ confirmAge: undefined }, AGE],
+    [{ acceptTerms: false }, TERMS],
+    [{ acceptTerms: undefined }, TERMS],
+    [{ confirmAge: false, acceptTerms: false }, { ...AGE, ...TERMS }],
+    [{ confirmAge: undefined, acceptTerms: undefined }, { ...AGE, ...TERMS }],
+    [{ confirmAge: 'true', acceptTerms: 1 }, { ...AGE, ...TERMS }],
+    [{ confirmAge: 1 }, AGE],
+    [{ acceptTerms: 'true' }, TERMS],
+  ])('creates nothing for the confirmations %j', async (change, fields) => {
+    const response = await register({ ...DANA, ...change });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ error: 'invalid_input', fields });
+    expect(response.headers['set-cookie']).toBeUndefined();
+    expect(await accountCount()).toBe(0);
+    expect(await sessionCount()).toBe(0);
+    expect(await acceptanceRows()).toEqual([]);
+    // No verification email: its token is stored before it is written.
+    expect(await database.db.select().from(emailTokens)).toEqual([]);
+    expect(sent).toEqual([]);
   });
 
   it('sets a browser-session cookie and stores only the hash of its token', async () => {
@@ -104,6 +162,7 @@ describe('register', () => {
     expect(response.statusCode).toBe(409);
     expect(response.json()).toEqual({ error: 'conflict', fields: { email: 'email_taken' } });
     expect(await accountCount()).toBe(1);
+    expect(await acceptanceRows()).toHaveLength(1);
   });
 
   it.each([
@@ -116,6 +175,7 @@ describe('register', () => {
     const response = await register({ ...DANA, email: 'other@example.com', displayName: second });
     expect(response.json()).toEqual({ error: 'conflict', fields: { displayName: 'name_taken' } });
     expect(await accountCount()).toBe(1);
+    expect(await acceptanceRows()).toHaveLength(1);
   });
 
   it.each([
@@ -160,6 +220,7 @@ describe('register', () => {
     const rejected = responses.find((response) => response.statusCode === 409)!;
     expect(rejected.json().fields).toEqual({ [field]: code });
     expect(await accountCount()).toBe(1);
+    expect(await acceptanceRows()).toHaveLength(1);
   });
 });
 

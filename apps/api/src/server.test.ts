@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { migrateDatabase, openDatabase } from './db/client.ts';
 
 const SERVER = fileURLToPath(new URL('./server.ts', import.meta.url));
 
@@ -13,7 +14,13 @@ let root: string;
 
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), 'ff-server-'));
-});
+  // As `npm run setup` leaves it. Creating a database on disk takes many seconds on a busy
+  // machine, which would count against the time the server is given to start.
+  await mkdir(join(root, 'db'));
+  const database = await openDatabase(join(root, 'db'));
+  await migrateDatabase(database);
+  await database.close();
+}, 180_000);
 
 afterAll(async () => {
   await rm(root, { recursive: true, force: true });
@@ -40,7 +47,6 @@ const env = (port: number, databaseDir: string) => ({
 describe('server', () => {
   it('starts and answers the health check', async () => {
     const databaseDir = join(root, 'db');
-    await mkdir(databaseDir);
     const port = await freePort();
     const server = spawn(process.execPath, [SERVER], {
       env: env(port, databaseDir),

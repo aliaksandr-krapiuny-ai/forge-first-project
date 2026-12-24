@@ -9,16 +9,29 @@ import { type FormEvent, useRef, useState } from 'react';
 import { api } from '../api.ts';
 import { LOGIN_PATH } from '../router.ts';
 import { strings } from '../strings.ts';
-import { AppLink, Field, FormScreen, keepFocus, RetryNotice, SubmitButton } from './parts.tsx';
+import {
+  AppLink,
+  Checkbox,
+  Field,
+  FormScreen,
+  keepFocus,
+  LegalLinks,
+  RetryNotice,
+  SubmitButton,
+} from './parts.tsx';
 import { useFocusField } from './useFocusField.ts';
 
-type Name = 'email' | 'password' | 'displayName';
+type TextName = 'email' | 'password' | 'displayName';
+type CheckName = 'confirmAge' | 'acceptTerms';
+type Name = TextName | CheckName;
 
 /** In the order of the form. */
 const fieldIds: Record<Name, string> = {
   email: 'register-email',
   password: 'register-password',
   displayName: 'register-display-name',
+  confirmAge: 'register-confirm-age',
+  acceptTerms: 'register-accept-terms',
 };
 const names = Object.keys(fieldIds) as Name[];
 
@@ -28,6 +41,7 @@ interface Props {
 
 export function RegisterPage({ onRegistered }: Props) {
   const [values, setValues] = useState({ email: '', password: '', displayName: '' });
+  const [checked, setChecked] = useState({ confirmAge: false, acceptTerms: false });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -39,14 +53,21 @@ export function RegisterPage({ onRegistered }: Props) {
   const setError = (name: Name, error: ErrorCode | undefined) =>
     setErrors((current) => ({ ...current, [name]: error }));
 
-  const change = (name: Name, value: string) => {
+  const change = (name: TextName, value: string) => {
     if (name === 'displayName') currentName.current = value;
     setValues((current) => ({ ...current, [name]: value }));
     setError(name, undefined);
   };
 
+  const check = (name: CheckName, value: boolean) => {
+    // A checkbox cannot be read-only; while the form is sent it just does not change.
+    if (busy) return;
+    setChecked((current) => ({ ...current, [name]: value }));
+    setError(name, undefined);
+  };
+
   /** Checks one field on leaving it. An empty field is reported on submit only. */
-  async function blur(name: Name) {
+  async function blur(name: TextName) {
     const value = values[name];
     if (value === '' || busy) return;
     const result = registerRequestSchema.shape[name].safeParse(value);
@@ -70,11 +91,12 @@ export function RegisterPage({ onRegistered }: Props) {
     if (busy) return;
     setFailed(false);
 
-    const input = registerRequestSchema.safeParse(values);
+    const input = registerRequestSchema.safeParse({ ...values, ...checked });
     if (!input.success) return showErrors(fieldErrorsOf(input.error));
     setErrors({});
     setBusy(true);
-    const result = await api.register(values);
+    const { confirmAge, acceptTerms } = input.data;
+    const result = await api.register({ ...values, confirmAge, acceptTerms });
     if (result.ok) return onRegistered(result.data.player, result.data.verificationEmailSent);
     setBusy(false);
     if (result.reason === 'rejected' && names.some((name) => result.fields[name])) {
@@ -84,7 +106,14 @@ export function RegisterPage({ onRegistered }: Props) {
     }
   }
 
-  const field = (name: Name) => ({
+  const checkbox = (name: CheckName) => ({
+    id: fieldIds[name],
+    checked: checked[name],
+    error: errors[name],
+    onChange: (event: { target: { checked: boolean } }) => check(name, event.target.checked),
+  });
+
+  const field = (name: TextName) => ({
     id: fieldIds[name],
     value: values[name],
     error: errors[name],
@@ -123,6 +152,9 @@ export function RegisterPage({ onRegistered }: Props) {
           }
         />
         <Field {...field('displayName')} label={strings.displayName} autoComplete="nickname" />
+        <Checkbox {...checkbox('confirmAge')} label={strings.confirmAge} />
+        <Checkbox {...checkbox('acceptTerms')} label={strings.acceptTerms} />
+        <LegalLinks />
         <SubmitButton busy={busy}>{strings.register}</SubmitButton>
       </form>
       <AppLink to={LOGIN_PATH + window.location.search}>{strings.logIn}</AppLink>

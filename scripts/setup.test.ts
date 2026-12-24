@@ -11,6 +11,8 @@ import { runSetup } from './run-setup.mjs';
 // A throwaway copy of a fresh clone: the real .env and game database are never touched.
 let root: string;
 const silent = () => {};
+// Creating a database on disk takes many seconds, and over a minute on a very busy machine.
+const DISK_TIMEOUT_MS = 180_000;
 
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), 'ff-setup-'));
@@ -40,7 +42,7 @@ describe('setup', () => {
     const { rows } = await database.client.query('select * from app_meta');
     await database.close();
     expect(rows).toEqual([{ key: 'kept', value: 'yes' }]);
-  });
+  }, DISK_TIMEOUT_MS);
 });
 
 describe('database folder', () => {
@@ -54,7 +56,7 @@ describe('database folder', () => {
     await writeFile(`${dir}.lock`, String(dead));
     const second = await openDatabase(dir);
     await second.close();
-  });
+  }, DISK_TIMEOUT_MS);
 });
 
 describe('Node.js version', () => {

@@ -20,6 +20,8 @@ test('register, open the emailed link, and open it again', async ({ page, browse
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill('tinsel-reindeer-42');
   await page.getByLabel('Display Name').fill('Dana');
+  await page.getByLabel('I am 16 or older.').check();
+  await page.getByLabel('I accept the Terms of Use and Privacy Notice.').check();
   await page.getByRole('button', { name: 'Register' }).click();
 
   const banner = page.getByText('Verify your email to join the Leaderboard.');

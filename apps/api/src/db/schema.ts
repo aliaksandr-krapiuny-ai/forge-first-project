@@ -1,5 +1,14 @@
 import { sql } from 'drizzle-orm';
-import { boolean, index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  index,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 /** Facts about the installation itself. */
 export const appMeta = pgTable('app_meta', {
@@ -23,6 +32,19 @@ export const accounts = pgTable(
     verificationResentAt: timestamp('verification_resent_at', { withTimezone: true }),
   },
   (table) => [uniqueIndex('accounts_display_name_unique').on(sql`lower(${table.displayName})`)],
+);
+
+/** Which version of the Terms of Use and Privacy Notice an Account accepted, and when. */
+export const acceptances = pgTable(
+  'acceptances',
+  {
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    version: text('version').notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.accountId, table.version] })],
 );
 
 export const sessions = pgTable(

@@ -14,6 +14,11 @@ const EMAIL_MAX = 254;
 const LOGIN_PASSWORD_MAX = 1024;
 /** Time between two resends of the verification email. */
 export const RESEND_COOLDOWN_SECONDS = 60;
+/** Version of the Terms of Use and Privacy Notice; a registration records that it was accepted. */
+export const LEGAL_VERSION = '2026-12-24';
+export const MINIMUM_AGE = 16;
+/** Where Players ask about their data. A placeholder until the real address is decided. */
+export const ADMIN_CONTACT = 'privacy-admin@example.com';
 
 /** The API answers with these codes; the web app turns them into sentences. */
 export const errorCodes = [
@@ -34,6 +39,8 @@ export const errorCodes = [
   'name_length',
   'name_invalid',
   'name_taken',
+  'age_required',
+  'terms_required',
   'link_invalid',
   'resend_cooldown',
 ] as const;
@@ -77,6 +84,9 @@ export const registerRequestSchema = z.object({
   email: emailSchema,
   password: newPasswordSchema,
   displayName: displayNameSchema,
+  // Only `true` itself confirms: not "true" and not 1.
+  confirmAge: z.literal(true, 'age_required'),
+  acceptTerms: z.literal(true, 'terms_required'),
 });
 
 // Login does not apply the registration rules: a wrong value is just a wrong value.
@@ -130,7 +140,7 @@ export const resendResponseSchema = z.object({
 });
 
 export const fieldErrorsSchema = z.partialRecord(
-  z.enum(['email', 'password', 'displayName', 'name']),
+  z.enum(['email', 'password', 'displayName', 'name', 'confirmAge', 'acceptTerms']),
   z.enum(errorCodes),
 );
 
