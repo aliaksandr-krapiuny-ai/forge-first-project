@@ -4,20 +4,25 @@ import {
   type ErrorResponse,
   type FieldErrors,
   fieldErrorsOf,
+  forgotPasswordRequestSchema,
   loginRequestSchema,
   type PlayerResponse,
   registerRequestSchema,
   type RegisterResponse,
   type ResendResponse,
+  resetLinkRequestSchema,
+  resetPasswordRequestSchema,
   verifyEmailRequestSchema,
 } from '@holiday-invaders/shared';
+import { setImmediate } from 'node:timers/promises';
 import { eq, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Database } from '../db/client.ts';
 import { accounts } from '../db/schema.ts';
 import { currentPlayer } from './current-player.ts';
 import { hashPassword, isCommonPassword, verifyPassword } from './password.ts';
-import { endSession, startSession } from './sessions.ts';
+import { findResetLink, resetPassword, sendPasswordResetEmail } from './password-reset.ts';
+import { endSession, revokeSession, startSession } from './sessions.ts';
 import {
   type MailSettings,
   resendVerificationEmail,
@@ -32,6 +37,9 @@ const invalid = (reply: FastifyReply, fields: FieldErrors) =>
 
 const conflict = (reply: FastifyReply, fields: FieldErrors) =>
   reply.code(409).send({ error: 'conflict', fields } satisfies ErrorResponse);
+
+const badResetLink = (reply: FastifyReply, email?: string) =>
+  reply.code(400).send({ error: 'link_invalid', email } satisfies ErrorResponse);
 
 export function registerAuthRoutes(app: FastifyInstance, database: Database, mail: MailSettings) {
   const { db } = database;
@@ -104,6 +112,50 @@ export function registerAuthRoutes(app: FastifyInstance, database: Database, mai
     return reply.code(204).send();
   });
 
+  // Work that goes on after its request was answered; closing the app waits for it.
+  const pending = new Set<Promise<void>>();
+  app.addHook('onClose', async () => {
+    await Promise.all(pending);
+  });
+
+  app.post('/api/auth/forgot-password', PUBLIC, async (request, reply) => {
+    const input = forgotPasswordRequestSchema.safeParse(request.body ?? {});
+    if (!input.success) return invalid(reply, fieldErrorsOf(input.error));
+
+    // Not awaited: neither the answer nor its time may tell whether the Account exists.
+    const work: Promise<void> = setImmediate()
+      .then(() => sendPasswordResetEmail(database, mail, input.data.email))
+      .catch((error: unknown) => request.log.error(error))
+      .finally(() => pending.delete(work));
+    pending.add(work);
+    return reply.code(204).send();
+  });
+
+  app.post('/api/auth/check-reset-link', PUBLIC, async (request, reply) => {
+    const input = resetLinkRequestSchema.safeParse(request.body ?? {});
+    if (!input.success) return badResetLink(reply);
+    const link = await findResetLink(database, input.data.token);
+    if (!link.usable) return badResetLink(reply, link.email);
+    return reply.code(204).send();
+  });
+
+  app.post('/api/auth/reset-password', PUBLIC, async (request, reply) => {
+    const link = resetLinkRequestSchema.safeParse(request.body ?? {});
+    if (!link.success) return badResetLink(reply);
+    const input = resetPasswordRequestSchema.safeParse(request.body);
+    if (!input.success) return invalid(reply, fieldErrorsOf(input.error));
+    const { token, password } = input.data;
+    if (isCommonPassword(password)) return invalid(reply, { password: 'password_common' });
+
+    // Checked first, so that a bad link costs no password hashing.
+    const found = await findResetLink(database, token);
+    const player = found.usable ? await resetPassword(database, token, password) : undefined;
+    if (!player) return badResetLink(reply, found.email);
+
+    await startSession(database, request, reply, player.id);
+    return reply.send({ player } satisfies PlayerResponse);
+  });
+
   app.post('/api/auth/resend-verification', async (request, reply) => {
     const outcome = await resendVerificationEmail(database, mail, currentPlayer(request).id);
     if ('cooldown' in outcome) {
@@ -124,7 +176,17 @@ export function registerAuthRoutes(app: FastifyInstance, database: Database, mai
       return reply.code(401).send({ error: 'bad_credentials' } satisfies ErrorResponse);
     }
 
-    await startSession(database, request, reply, account!.id);
+    const session = await startSession(database, request, reply, account!.id);
+    // A password reset may have committed while the old password was being verified, and
+    // ended the Account's sessions before this one existed.
+    const [current] = await db
+      .select({ passwordHash: accounts.passwordHash })
+      .from(accounts)
+      .where(eq(accounts.id, account!.id));
+    if (current?.passwordHash !== account!.passwordHash) {
+      await revokeSession(database, request, reply, session);
+      return reply.code(401).send({ error: 'bad_credentials' } satisfies ErrorResponse);
+    }
     const { id, displayName, verified } = account!;
     return reply.send({ player: { id, displayName, verified } } satisfies PlayerResponse);
   });

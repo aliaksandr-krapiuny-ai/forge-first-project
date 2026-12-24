@@ -46,11 +46,15 @@ request whose `Origin` is another site is rejected. Other API modules get the lo
 ## Email: the test inbox
 
 No email leaves the computer. Each message is saved as an `.eml` file in the mail folder (`data/mail`
-unless `MAIL_DIR` says otherwise) and its link is printed to the server console. Open the newest file
-in a text editor, or copy the link from the console.
+unless `MAIL_DIR` says otherwise). Open the newest file in a text editor. The link of a verification
+email is also printed to the server console; the link of a reset email is in its file only.
 
 Registering sends a verification link. It works once, for 24 hours. Until the Account is verified,
 Mode Select shows a banner with **Resend email**, usable once every 60 seconds.
+
+**Forgot password?** on the Login page sends a reset link to an existing Account. It works once, for
+60 minutes. Setting a new password logs the Player in, verifies the Account and ends its other
+sessions. The reset link is never printed to the console or written to the server log.
 
 ## Configuration
 

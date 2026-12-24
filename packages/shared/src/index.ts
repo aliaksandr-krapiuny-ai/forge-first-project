@@ -113,6 +113,16 @@ export const registerResponseSchema = playerResponseSchema.extend({
 
 export const verifyEmailRequestSchema = z.object({ token: z.string().min(1).max(200) });
 
+export const forgotPasswordRequestSchema = z.object({ email: emailSchema });
+
+/** Checking a reset link. */
+export const resetLinkRequestSchema = z.object({ token: z.string().min(1).max(200) });
+
+/** Answered with `playerResponseSchema`: the Player is logged in. */
+export const resetPasswordRequestSchema = resetLinkRequestSchema.extend({
+  password: newPasswordSchema,
+});
+
 /** `verified` means nothing was sent because nothing is left to verify. */
 export const resendResponseSchema = z.object({
   verified: z.boolean(),
@@ -129,6 +139,8 @@ export const errorResponseSchema = z.object({
   fields: fieldErrorsSchema.optional(),
   /** With `resend_cooldown`: seconds until a resend is allowed. */
   retryAfterSeconds: z.number().int().positive().optional(),
+  /** With `link_invalid` of a known reset link: the address it was sent to. */
+  email: z.string().optional(),
 });
 
 export type RegisterRequest = z.input<typeof registerRequestSchema>;

@@ -16,8 +16,21 @@ const address = () => window.location.pathname + window.location.search + window
 /** The current address inside the app. */
 export const useAddress = () => useSyncExternalStore(subscribe, address);
 
-export function navigate(to: string, { replace = false } = {}): void {
-  window.history[replace ? 'replaceState' : 'pushState'](null, '', to);
+/** What a page hands to the next one without putting it in the address. */
+export interface PageState {
+  /** Link expired: the link was a reset link. */
+  reset?: boolean;
+  /** Filled in on Forgot password. */
+  email?: string;
+}
+
+export const pageState = (): PageState => (window.history.state as PageState | null) ?? {};
+
+export function navigate(
+  to: string,
+  { replace = false, state }: { replace?: boolean; state?: PageState } = {},
+): void {
+  window.history[replace ? 'replaceState' : 'pushState'](state ?? null, '', to);
   window.dispatchEvent(new Event(CHANGE));
 }
 
@@ -25,9 +38,13 @@ export const LOGIN_PATH = '/login';
 export const REGISTER_PATH = '/register';
 export const VERIFY_EMAIL_PATH = '/verify-email';
 export const LINK_EXPIRED_PATH = '/link-expired';
+export const FORGOT_PASSWORD_PATH = '/forgot-password';
+export const RESET_PASSWORD_PATH = '/reset-password';
 
-/** Pages of email links: open with or without a session. */
-export const isLinkPath = (path: string) => path === VERIFY_EMAIL_PATH || path === LINK_EXPIRED_PATH;
+const linkPaths = [VERIFY_EMAIL_PATH, LINK_EXPIRED_PATH, FORGOT_PASSWORD_PATH, RESET_PASSWORD_PATH];
+
+/** Pages of email links and of password reset: open with or without a session. */
+export const isLinkPath = (path: string) => linkPaths.includes(path);
 
 /** Pages for visitors; apart from these and the link pages, every address needs a session. */
 export const isPublicPath = (path: string) => path === LOGIN_PATH || path === REGISTER_PATH;

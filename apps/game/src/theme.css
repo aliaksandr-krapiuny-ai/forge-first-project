@@ -234,3 +234,16 @@ a:focus-visible {
   text-align: center;
   text-decoration: none;
 }
+
+/* FF-12: password reset pages */
+.heading {
+  margin: 0;
+  font: var(--font-title);
+  text-align: center;
+}
+
+.links {
+  display: flex;
+  justify-content: center;
+  gap: var(--spacing-2);
+}

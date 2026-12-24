@@ -33,6 +33,13 @@ export const strings = {
   continue: 'Continue',
   logInToResend: 'Log in to resend',
   resendHint: 'Resend the email from the banner on Mode Select.',
+  forgotPasswordLink: 'Forgot password?',
+  forgotPasswordHeading: 'Forgot password',
+  sendResetLink: 'Send reset link',
+  resetLinkSent: "If an account exists for this email, we've sent a reset link.",
+  setNewPasswordHeading: 'Set new password',
+  saveNewPassword: 'Save new password',
+  sendNewLink: 'Send a new link',
 } as const;
 
 /** The success message depends on whether the Player is, or can be, on the Leaderboard. */

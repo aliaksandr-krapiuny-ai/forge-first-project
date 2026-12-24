@@ -47,9 +47,11 @@ export const emailTokens = pgTable(
     accountId: uuid('account_id')
       .notNull()
       .references(() => accounts.id, { onDelete: 'cascade' }),
-    /** What the link does: 'verify'. */
+    /** What the link does: 'verify' or 'reset'. */
     purpose: text('purpose').notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    /** When a reset link was used up or voided; verify links are deleted instead. */
+    usedAt: timestamp('used_at', { withTimezone: true }),
   },
   (table) => [index('email_tokens_account_id_index').on(table.accountId)],
 );

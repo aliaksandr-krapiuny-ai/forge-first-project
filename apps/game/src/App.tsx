@@ -1,18 +1,23 @@
 import { useEffect, useState } from 'react';
 import { DeviceGate } from './device/DeviceGate.tsx';
-import { LinkExpiredPage } from './pages/LinkExpiredPage.tsx';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage.tsx';
+import { LinkExpiredPage, ResetLinkExpiredPage } from './pages/LinkExpiredPage.tsx';
 import { LoginPage } from './pages/LoginPage.tsx';
 import { ModeSelectPage } from './pages/ModeSelectPage.tsx';
 import { RegisterPage } from './pages/RegisterPage.tsx';
 import { RetryNotice } from './pages/parts.tsx';
+import { ResetPasswordPage } from './pages/ResetPasswordPage.tsx';
 import { VerifyEmailPage } from './pages/VerifyEmailPage.tsx';
 import {
+  FORGOT_PASSWORD_PATH,
   isLinkPath,
   isPublicPath,
   LOGIN_PATH,
   loginAddress,
   navigate,
+  pageState,
   REGISTER_PATH,
+  RESET_PASSWORD_PATH,
   safeNext,
   useAddress,
   VERIFY_EMAIL_PATH,
@@ -21,7 +26,7 @@ import { useSession } from './session.ts';
 
 function Pages() {
   const address = useAddress();
-  const { pathname, search } = new URL(
+  const { pathname, search, hash } = new URL(
     // Appended, not resolved: a path that starts with "//" must not be read as a host.
     window.location.origin + address,
   );
@@ -55,9 +60,29 @@ function Pages() {
     );
   }
 
+  // Needs no session, so the form and its input stay while the session is checked.
+  if (pathname === RESET_PASSWORD_PATH) {
+    const token = new URLSearchParams(hash.slice(1)).get('token') ?? '';
+    return (
+      <ResetPasswordPage
+        key={token}
+        token={token}
+        onReset={(player) => {
+          set(player);
+          // The answer must not move a visitor who has left the page.
+          if (window.location.pathname === RESET_PASSWORD_PATH) navigate('/', { replace: true });
+        }}
+      />
+    );
+  }
+
   if (session.status === 'checking' || redirect !== undefined) return null;
 
+  if (pathname === FORGOT_PASSWORD_PATH) return <ForgotPasswordPage hasSession={hasSession} />;
+
   if (isLink) {
+    const { reset, email } = pageState();
+    if (reset) return <ResetLinkExpiredPage email={email} />;
     const unverified = session.status === 'player' && !session.player.verified;
     return <LinkExpiredPage hasSession={hasSession} canResend={unverified} />;
   }

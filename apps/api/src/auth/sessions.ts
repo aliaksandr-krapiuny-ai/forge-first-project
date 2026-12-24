@@ -23,7 +23,7 @@ export async function deleteSession(database: Database, request: FastifyRequest)
   if (token) await database.db.delete(sessions).where(eq(sessions.tokenHash, hashToken(token)));
 }
 
-/** Logs the Account in, replacing whatever session the browser had. */
+/** Logs the Account in, replacing whatever session the browser had. Returns the new session's key. */
 export async function startSession(
   database: Database,
   request: FastifyRequest,
@@ -32,8 +32,21 @@ export async function startSession(
 ) {
   await deleteSession(database, request);
   const token = randomBytes(32).toString('base64url');
-  await database.db.insert(sessions).values({ tokenHash: hashToken(token), accountId });
+  const tokenHash = hashToken(token);
+  await database.db.insert(sessions).values({ tokenHash, accountId });
   reply.setCookie(SESSION_COOKIE, token, cookieOptions(request));
+  return tokenHash;
+}
+
+/** Takes back a session that this request has just started. */
+export async function revokeSession(
+  database: Database,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  tokenHash: string,
+) {
+  await database.db.delete(sessions).where(eq(sessions.tokenHash, tokenHash));
+  reply.clearCookie(SESSION_COOKIE, cookieOptions(request));
 }
 
 export async function endSession(

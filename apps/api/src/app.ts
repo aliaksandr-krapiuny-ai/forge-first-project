@@ -1,7 +1,7 @@
 import fastifyStatic from '@fastify/static';
 import type { HealthResponse } from '@holiday-invaders/shared';
 import { sql } from 'drizzle-orm';
-import Fastify from 'fastify';
+import Fastify, { type FastifyServerOptions } from 'fastify';
 import { registerAuth } from './auth/index.ts';
 import type { Database } from './db/client.ts';
 import type { Mailer } from './mail/index.ts';
@@ -13,7 +13,7 @@ export interface AppOptions {
   appUrl: string;
   /** Folder of the built game. Left out in tests that only call the API. */
   staticDir?: string;
-  logger?: boolean;
+  logger?: FastifyServerOptions['logger'];
 }
 
 export async function buildApp({
