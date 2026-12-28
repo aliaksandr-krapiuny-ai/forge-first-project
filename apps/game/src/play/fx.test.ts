@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { strings } from '../strings.ts';
-import { createFx, LABEL_SECONDS, MAX_PARTICLES, SHAKE, SHAKE_SECONDS } from './fx.ts';
+import {
+  BOSS_DOWN_SHAKE_SECONDS,
+  BOSS_HIT_SHAKE_SECONDS,
+  createFx,
+  LABEL_SECONDS,
+  MAX_PARTICLES,
+  SHAKE,
+  SHAKE_SECONDS,
+} from './fx.ts';
 import type { GameEvent } from './rules.ts';
 
 const look = { spark: '#abc', strongName: 'Snow Comet' };
@@ -114,6 +122,46 @@ describe('screen shake', () => {
     fx.update(0.01);
     fx.clear();
     expect([fx.particles(), fx.labels(), fx.offset()]).toEqual([[], [], { x: 0, y: 0 }]);
+  });
+});
+
+describe('the Boss', () => {
+  const hit: GameEvent = { type: 'bossHit', ...at };
+  const down: GameEvent = { type: 'bossDefeated', level: 20, points: 4000, ...at };
+
+  it.each([
+    [false, 1],
+    [true, 0.25],
+  ])('gives a small burst per hit and a large one on defeat; calm: %s', (calm, share) => {
+    const small = createFx(calm);
+    small.add(hit, look);
+    expect(small.particles()).toHaveLength(Math.ceil(3 * share));
+    expect(small.labels()).toEqual([]);
+    const large = createFx(calm);
+    large.add(down, look);
+    expect(large.particles()).toHaveLength(40 * share);
+    expect(large.labels().map((label) => label.text)).toEqual(['Boss bonus +4,000']);
+  });
+
+  it.each([
+    [hit, BOSS_HIT_SHAKE_SECONDS, false],
+    [down, BOSS_DOWN_SHAKE_SECONDS, false],
+    [down, BOSS_DOWN_SHAKE_SECONDS, true],
+  ])('shakes for as long as the moment is big', (event, seconds, calm) => {
+    const fx = createFx(calm, top);
+    fx.add(event, look);
+    fx.update(seconds - 0.01);
+    expect(fx.offset().x).toBe(calm ? SHAKE / 4 : SHAKE);
+    fx.update(0.02);
+    expect(fx.offset().x).toBe(0);
+  });
+
+  it('keeps its long shake when an extra Life or a hit comes with it', () => {
+    const fx = createFx(false, top);
+    fx.add(down, look);
+    fx.add(hit, look);
+    fx.update(SHAKE_SECONDS);
+    expect(fx.offset().x).toBe(SHAKE);
   });
 });
 

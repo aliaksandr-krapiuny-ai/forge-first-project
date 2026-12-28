@@ -1,4 +1,5 @@
 /** A Run: the frame loop and keys, the playfield, and the HTML around and over it. */
+import { gameData } from '@holiday-invaders/game-data';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { isDeviceSupported } from '../device/deviceSupport.ts';
@@ -9,7 +10,7 @@ import type { AudioSettings } from './audio/settings.ts';
 import { cueOf } from './audio/sounds.ts';
 import { createFx } from './fx.ts';
 import { render } from './render.ts';
-import { createRun, type Game, HEIGHT, STEP, step, WIDTH } from './rules.ts';
+import { createRun, type Game, HEIGHT, type LevelResult, STEP, step, WIDTH } from './rules.ts';
 import type { Skin } from './skins/types.ts';
 import { installTestHook } from './testHook.ts';
 import { createTiming, planSteps } from './timing.ts';
@@ -27,24 +28,51 @@ const BUTTON_KEYS = ['Space', 'Enter', 'NumpadEnter'];
 type Pause = 'asked' | 'away' | undefined;
 
 /** What the HTML shows of a Run; it is drawn again only when one of these changes. */
-const viewOf = ({ level, score, lives, banner, cause, timers, shout }: Game) => ({
-  level,
-  score,
-  lives,
-  interstitial: banner > 0,
-  cause,
-  // Whole seconds left, 0 when off; less a little, so that a rounding error adds no second.
-  rapid: Math.ceil(timers.rapid - 1e-6),
-  spread: Math.ceil(timers.spread - 1e-6),
-  shield: Math.ceil(timers.shield - 1e-6),
-  strong: Math.ceil(timers.strong - 1e-6),
-  shout: shout > 0,
-});
+const viewOf = (game: Game) => {
+  const { level, score, lives, banner, cause, timers, shout, boss, bonusTime, result } = game;
+  return {
+    level,
+    score,
+    lives,
+    interstitial: banner > 0,
+    cause,
+    // Whole seconds left, 0 when off; less a little, so that a rounding error adds no second.
+    rapid: Math.ceil(timers.rapid - 1e-6),
+    spread: Math.ceil(timers.spread - 1e-6),
+    shield: Math.ceil(timers.shield - 1e-6),
+    strong: Math.ceil(timers.strong - 1e-6),
+    shout: shout > 0,
+    // 0 when there is no Boss.
+    bossHp: boss?.hp ?? 0,
+    bossMaxHp: boss?.maxHp ?? 0,
+    bonusTime: Math.ceil(bonusTime - 1e-6),
+    result,
+  };
+};
 type View = ReturnType<typeof viewOf>;
 const same = (a: View, b: View) =>
   (Object.keys(a) as (keyof View)[]).every((key) => a[key] === b[key]);
 
 const points = (value: number) => value.toLocaleString('en-US');
+
+const resultText = (result: LevelResult) => {
+  const text = strings.play;
+  switch (result.kind) {
+    case 'bonusCleared':
+      return text.bonusCleared(points(result.points));
+    case 'timeUp':
+      return text.timeUp;
+    case 'bossBonus':
+      return text.bossBonus(points(result.points));
+  }
+};
+
+/** What the interstitial says of the Level about to start. */
+const hintOf = (level: number) => {
+  const { type } = gameData.levels[level - 1]!;
+  if (type === 'boss') return strings.play.bossIncoming;
+  return type === 'bonus' ? strings.play.bonusHint : undefined;
+};
 
 /** The chips of the timed Power-ups, in the order they are shown. */
 const CHIPS = ['rapid', 'spread', 'shield', 'strong'] as const;
@@ -195,9 +223,10 @@ export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }:
             if (cue) sound.play(skin.sound.cues[cue]);
             fx.add(event, skin);
             // The moments on which the rules start the shout.
-            // The clear that completes the Run shows no shout, so none is spoken.
+            // What completes the Run shows no shout, so none is spoken.
+            const moved = event.type === 'levelCleared' || event.type === 'bossDefeated';
             if (
-              (event.type === 'levelCleared' && !game.current.cause) ||
+              (moved && !game.current.cause) ||
               (event.type === 'pickup' && event.kind === 'strong')
             ) {
               sound.say(skin.shout, skin.voicePitch);
@@ -243,8 +272,9 @@ export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }:
     };
   }, [skin, sound, fx]);
 
-  const { level, score, lives, interstitial, cause } = view;
+  const { level, score, lives, interstitial, cause, bossHp, bossMaxHp, result } = view;
   const text = strings.play;
+  const hint = hintOf(level);
   const nameOf = (kind: (typeof CHIPS)[number]) =>
     kind === 'strong' ? skin.strongName : text.powerUps[kind];
 
@@ -272,11 +302,26 @@ export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }:
           />
           {!cause && (
             <div className="play-chips">
+              {view.bonusTime > 0 && (
+                <span className="play-chip">{text.bonusTime(view.bonusTime)}</span>
+              )}
               {CHIPS.filter((kind) => view[kind] > 0).map((kind) => (
                 <span key={kind} className={`play-chip play-chip-${kind}`}>
                   {text.chip(nameOf(kind), view[kind])}
                 </span>
               ))}
+            </div>
+          )}
+          {bossHp > 0 && !cause && (
+            <div
+              className="play-boss-bar"
+              role="meter"
+              aria-label={text.bossHealth}
+              aria-valuemin={0}
+              aria-valuemax={bossMaxHp}
+              aria-valuenow={bossHp}
+            >
+              <div style={{ width: `${(100 * bossHp) / bossMaxHp}%`, background: skin.bossHealth }} />
             </div>
           )}
           {view.shout && !cause && (
@@ -294,6 +339,8 @@ export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }:
                 <p>
                   {text.score} {points(score)} · {text.lives} {lives}
                 </p>
+                {hint && <p>{hint}</p>}
+                {result && <p>{resultText(result)}</p>}
               </div>
             )}
           </div>

@@ -27,7 +27,28 @@ const fakeSkin = () =>
     strongShot: vi.fn(),
     bonus: vi.fn(),
     drop: vi.fn(),
+    bands: ['#111', '#222'],
+    bossHealth: '#333',
+    boss: vi.fn(),
   }) satisfies Skin;
+
+/** A context that notes what is drawn on it. */
+function noting() {
+  const fills: unknown[] = [];
+  const circles: unknown[][] = [];
+  const lines: number[][] = [];
+  const drawing = {
+    beginPath: vi.fn(),
+    fill: vi.fn(),
+    stroke: vi.fn(),
+    moveTo: (x: number, y: number) => void lines.push([x, y]),
+    lineTo: vi.fn(),
+    arc: (x: number, y: number, r: number) => void circles.push([x, y, r, drawing.fillStyle]),
+    fillRect: () => void fills.push(drawing.fillStyle),
+    fillStyle: '' as unknown,
+  };
+  return { drawing: drawing as unknown as Ctx, fills, circles, lines };
+}
 
 const ctx = {} as Ctx;
 
@@ -89,6 +110,50 @@ describe('render', () => {
     const fx = { offset: () => ({ x: 3, y: -2 }), draw: () => order.push('fx') };
     render(drawing, createRun(() => 0, 1), skin, 0, fx as unknown as Fx);
     expect(order).toEqual(['background', 'save', 'translate 3,-2', 'hero', 'fx', 'restore']);
+  });
+
+  it.each([
+    [1, [], 0],
+    [11, ['#111'], 5],
+    [21, ['#222'], 1],
+  ])('washes the sky of Level %i', (level, washes, far) => {
+    const game = createRun(() => 0, level);
+    game.enemies = [];
+    const { drawing, fills, circles } = noting();
+    render(drawing, game, fakeSkin(), 0);
+    expect(fills).toEqual(washes);
+    expect(circles).toHaveLength(far);
+  });
+
+  it('marks a diver with a halo, stronger on its dive, and a zig-zag enemy with strokes', () => {
+    const game = createRun(() => 0, 8);
+    const zigzag = game.enemies.find((enemy) => enemy.type === 'zigzag')!;
+    zigzag.off = 5;
+    const diver = createRun(() => 0, 7).enemies.find((enemy) => enemy.type === 'diver')!;
+    game.enemies = [zigzag, diver];
+    const skin = fakeSkin();
+    const { drawing, circles, lines } = noting();
+    render(drawing, game, skin, 0);
+    expect(circles).toEqual([[diver.x, diver.y, 21, 'rgba(255,60,60,0.25)']]);
+    expect(lines.map(([x]) => x)).toEqual([zigzag.x + 5 - 24, zigzag.x + 5 + 24]);
+    expect(skin.enemy).toHaveBeenCalledWith(
+      drawing,
+      { x: zigzag.x + 5, y: zigzag.y, row: zigzag.row },
+      0,
+    );
+    diver.dive = { x: 50, y: 300 };
+    circles.length = 0;
+    render(drawing, game, skin, 0);
+    expect(circles).toEqual([[50, 300, 21, 'rgba(255,60,60,0.55)']]);
+    expect(skin.enemy).toHaveBeenCalledWith(drawing, { x: 50, y: 300, row: diver.row }, 0);
+  });
+
+  it('draws the Boss', () => {
+    const game = createRun(() => 0, 10);
+    const skin = fakeSkin();
+    render(ctx, game, skin, 2);
+    expect(skin.boss).toHaveBeenCalledWith(ctx, game.boss, 2);
+    expect(skin.enemy).not.toHaveBeenCalled();
   });
 
   it('skips the Hero when the blink is off', () => {

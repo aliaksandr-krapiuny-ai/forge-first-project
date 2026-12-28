@@ -190,6 +190,90 @@ describe('a Run', () => {
   });
 });
 
+describe('bonus and Boss Levels', () => {
+  const bar = () => screen.queryByRole('meter', { name: text.bossHealth });
+  /** A new interstitial over: the next Level is being played. */
+  const banner = () => play(BANNER_SECONDS + 0.1);
+
+  it('shows the bonus time first in the chip row, and says the hint before the Level', () => {
+    window.sessionStorage.setItem(PLAYER_KEY, '{"name":"Ann"}');
+    render(<PlayPage />);
+    fireEvent.change(screen.getByLabelText(text.startLevel), { target: { value: '5' } });
+    fireEvent.click(button(text.startChristmas));
+    play(0.1);
+    expect(screen.getByText(text.bonusHint)).toBeTruthy();
+    expect(screen.queryByText(text.timeUp)).toBeNull();
+    banner();
+    expect(screen.queryByText(text.bonusHint)).toBeNull();
+    window.__holidayInvaders!.placeDrop('rapid');
+    play(0.1);
+    const chips = [...document.querySelectorAll('.play-chip')].map((chip) => chip.textContent);
+    expect(chips).toEqual([text.bonusTime(15), 'Rapid fire 8 s']);
+    play(1);
+    expect(screen.getByText(text.bonusTime(14))).toBeTruthy();
+    key('KeyP');
+    play(3);
+    expect(screen.getByText(text.bonusTime(14))).toBeTruthy();
+  });
+
+  it('says the time is up, with no bonus, and the chip is gone', () => {
+    startRun('5');
+    window.__holidayInvaders!.expireBonus();
+    play(0.1);
+    expect(state()).toMatchObject({ level: 6, score: 0, bonusTime: 0 });
+    expect(screen.getByText(text.timeUp)).toBeTruthy();
+    expect(screen.queryByText(/Bonus time/)).toBeNull();
+  });
+
+  it('says the bonus for a cleared bonus Level', () => {
+    startRun('15');
+    window.__holidayInvaders!.clearLevel();
+    play(0.1);
+    expect(state()).toMatchObject({ level: 16, score: 1000 });
+    expect(screen.getByText('Bonus level cleared +1,000')).toBeTruthy();
+    banner();
+    expect(screen.queryByText('Bonus level cleared +1,000')).toBeNull();
+  });
+
+  it('announces the Boss after the Level before it', () => {
+    startRun('9');
+    window.__holidayInvaders!.clearLevel();
+    play(0.1);
+    expect(screen.getByText(text.bossIncoming)).toBeTruthy();
+  });
+
+  it('shows the Boss health, and the Boss bonus when it is destroyed', () => {
+    startRun('10');
+    const meter = bar()!;
+    expect(meter.getAttribute('aria-valuenow')).toBe('35');
+    expect(meter.getAttribute('aria-valuemax')).toBe('35');
+    // A shot that does not destroy the Boss shortens the bar.
+    window.__holidayInvaders!.hitBoss();
+    play(0.1);
+    expect(meter.getAttribute('aria-valuenow')).toBe('34');
+    expect((meter.firstElementChild as HTMLElement).style.width).not.toBe('100%');
+    window.__holidayInvaders!.defeatBoss();
+    play(0.1);
+    expect(state()).toMatchObject({ level: 11, score: 2000, boss: null });
+    expect(screen.getByText('Boss bonus +2,000')).toBeTruthy();
+    expect(screen.getByText(text.shouts.christmas)).toBeTruthy();
+    expect(bar()).toBeNull();
+  });
+
+  it('completes the Run on the Level 30 Boss, with the Run Score and no bar', () => {
+    startRun('30');
+    window.__holidayInvaders!.defeatBoss();
+    play(0.1);
+    expect(screen.getByRole('dialog', { name: text.moreLevels })).toBeTruthy();
+    expect(screen.getByText('6,000')).toBeTruthy();
+    expect(bar()).toBeNull();
+    expect(screen.queryByText(text.shouts.christmas)).toBeNull();
+    fireEvent.click(button(strings.retry));
+    play(0.1);
+    expect(state()).toMatchObject({ level: 30, score: 0, boss: { hp: 65, maxHp: 65 } });
+  });
+});
+
 describe('Power-ups and Bonus Target', () => {
   const chip = (value: string) => screen.queryByText(value);
   const drop = (kind: 'rapid' | 'shield' | 'strong') => {
@@ -419,7 +503,8 @@ describe('Game Over', () => {
   it('says when the invaders landed', () => {
     // The source always picks the first column, whose shots never reach the middle.
     vi.spyOn(Math, 'random').mockReturnValue(0);
-    startRun('30');
+    // A Level with no diver, which would cost a Life first.
+    startRun('11');
     for (let i = 0; i < 120 && !state().cause; i++) play(1);
     expect(screen.getByText(text.causes.invaded)).toBeTruthy();
     expect(state()).toMatchObject({ cause: 'invaded', lives: 3 });
@@ -714,6 +799,20 @@ describe('sound', () => {
     synth.cancel.mockClear();
     key('KeyP');
     expect(synth.cancel).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['10', 1],
+    ['30', 0],
+  ])('speaks the shout for the Level %s Boss %i times', (level, times) => {
+    const synth = { speak: vi.fn(), cancel: vi.fn() };
+    vi.stubGlobal('speechSynthesis', synth);
+    vi.stubGlobal('SpeechSynthesisUtterance', function Utterance() {});
+    startRun(level);
+    fireEvent.pointerUp(document.body);
+    window.__holidayInvaders!.defeatBoss();
+    play(0.1);
+    expect(synth.speak).toHaveBeenCalledTimes(times);
   });
 
   it('clears the music timer and closes the context when the page goes', () => {

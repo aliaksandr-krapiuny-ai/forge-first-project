@@ -63,6 +63,8 @@ export const defender: Skin = {
   strongName: strings.play.strongNames.defender,
   spark: '#e9ff70',
   bubble: 'rgba(76,201,240,0.3)',
+  bands: ['rgba(60,60,160,0.25)', 'rgba(150,50,20,0.25)'],
+  bossHealth: '#c9d65b',
 
   background(ctx, time) {
     sky(ctx, WIDTH, HEIGHT, colors.skyTop, colors.skyBottom);
@@ -112,6 +114,41 @@ export const defender: Skin = {
   shields(ctx, blocks, size) {
     ctx.fillStyle = colors.shield;
     for (const block of blocks) ctx.fillRect(block.x, block.y, size, size);
+  },
+
+  /** A dreadnought, then a ring station, then a twin-hulled flagship. */
+  boss(ctx, { x, y, rank }, time) {
+    if (rank === 2) {
+      ctx.strokeStyle = colors.raiderFront;
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.arc(x, y, 46, 0, Math.PI * 2);
+      ctx.stroke();
+      line(ctx, colors.raiderFront, 8, [x - 60, y, x + 60, y]);
+      circle(ctx, x, y, 22, '#4a6076');
+      for (let i = 0; i < 6; i++) {
+        const angle = time + (i * Math.PI) / 3;
+        circle(ctx, x + Math.cos(angle) * 46, y + Math.sin(angle) * 46, 4, '#e9ff70');
+      }
+    } else if (rank >= 3) {
+      for (const side of [-1, 1]) {
+        polygon(ctx, '#7b5ea7', [
+          x + side * 20, y - 44, x + side * 66, y - 30,
+          x + side * 46, y + 50, x + side * 28, y + 24,
+        ]);
+        circle(ctx, x + side * 46, y - 12, 6, '#e9ff70');
+      }
+      polygon(ctx, '#b8a1d9', [x - 30, y - 20, x + 30, y - 20, x, y + 46]);
+    } else {
+      polygon(ctx, colors.raiderMiddle, [
+        x, y + 48, x - 62, y - 14, x - 40, y - 36, x + 40, y - 36, x + 62, y - 14,
+      ]);
+      polygon(ctx, '#5c8a52', [x, y + 30, x - 28, y - 22, x + 28, y - 22]);
+      for (const side of [-40, 0, 40]) circle(ctx, x + side, y - 34, 6, '#e9ff70');
+    }
+    // The core that pulses.
+    circle(ctx, x, y, 11, '#0a0f14');
+    circle(ctx, x, y, 6 + Math.sin(time * 5) * 2, '#c77dff');
   },
 
   /** A missile with its exhaust; spread, a laser beam along its line of flight. */

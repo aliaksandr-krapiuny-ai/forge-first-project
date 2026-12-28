@@ -22,6 +22,11 @@ export const SHOUT_SECONDS = 2;
 export const BONUS_Y = 40;
 export const HERO_SHOT_SPEED = 520;
 export const MAX_LIVES = gameData.scoring.maxLives;
+/** Where a Boss flies, how close to a side it turns, and half its hit box. */
+export const BOSS_Y = 130;
+export const BOSS_MARGIN = 80;
+export const BOSS_HALF_W = 62;
+export const BOSS_HALF_H = 48;
 
 const HERO_SPEED = 320;
 const ENEMY_SHOT_SPEED = 220;
@@ -44,8 +49,10 @@ export interface Input {
 export interface Shot {
   x: number;
   y: number;
-  /** Sideways speed, of a spread shot. */
+  /** Sideways speed, of a spread shot or a Boss shot. */
   vx?: number;
+  /** Speed downwards of a Boss shot; other shots keep their own. */
+  vy?: number;
   /** Fired by the spread-shot Power-up. */
   spread?: boolean;
   /** The strong weapon: wide, and nothing on the field stops it. */
@@ -75,7 +82,30 @@ export interface Enemy {
   type: string;
   hp: number;
   points: number;
+  /** A zig-zag enemy's sway from its place in the Formation. */
+  off: number;
+  /** Where a diver is while it is out of the Formation. */
+  dive?: { x: number; y: number };
 }
+
+export interface Boss {
+  x: number;
+  y: number;
+  dir: 1 | -1;
+  hp: number;
+  maxHp: number;
+  /** 1 for the Level 10 Boss, 2 for Level 20, 3 for Level 30. */
+  rank: number;
+  /** Seconds the Boss has been fighting. */
+  clock: number;
+  cooldown: number;
+}
+
+/** How the Level before ended, for the interstitial of the next one. */
+export type LevelResult =
+  | { kind: 'bonusCleared'; points: number }
+  | { kind: 'timeUp' }
+  | { kind: 'bossBonus'; points: number };
 
 export interface Block {
   x: number;
@@ -94,6 +124,10 @@ export type GameEvent =
   | { type: 'life'; lives: number; full: boolean; x: number; y: number }
   | { type: 'lifeLost'; lives: number; x: number; y: number }
   | { type: 'levelCleared'; level: number; bonus: number }
+  | { type: 'bossHit'; x: number; y: number }
+  | { type: 'bossDefeated'; level: number; points: number; x: number; y: number }
+  /** A bonus Level ran out of time. */
+  | { type: 'timeUp'; level: number }
   | { type: 'levelStarted'; level: number }
   | { type: 'runEnded'; cause: EndCause; score: number };
 
@@ -116,6 +150,14 @@ export interface Game {
   dir: 1 | -1;
   enemyCooldown: number;
   shields: Block[];
+  boss: Boss | null;
+  /** Seconds left of a bonus Level; 0 on the others. */
+  bonusTime: number;
+  /** Seconds played on this Level. */
+  clock: number;
+  /** Seconds until the next diver leaves the Formation. */
+  diveIn: number;
+  result?: LevelResult;
   /** The Score that earns the next extra Life. */
   nextLifeAt: number;
   bonus: BonusTarget | null;
@@ -142,6 +184,14 @@ const byId = <T extends { id: string }>(list: T[], id: string) =>
 
 const levelEntry = (level: number) => gameData.levels[level - 1]!;
 
+export const enemyTypeOf = (id: string) => byId(gameData.enemyTypes, id);
+
+/** Where an enemy is drawn and hit: swaying about its place, or out on a dive. */
+export const enemyPosition = (enemy: Enemy) =>
+  enemy.dive ?? { x: enemy.x + enemy.off, y: enemy.y };
+
+const diving = gameData.enemyTypes.find((type) => type.dive)?.dive;
+
 /** One step less, ending at exactly 0: a rounding error adds no step. */
 const countDown = (seconds: number) => (seconds - STEP < STEP / 2 ? 0 : seconds - STEP);
 
@@ -149,7 +199,9 @@ const wait = (random: () => number, { min, max }: { min: number; max: number }) 
   min + random() * (max - min);
 
 function buildShields(level: number): Block[] {
-  const layout = byId(gameData.shieldLayouts, levelEntry(level).shields);
+  const entry = levelEntry(level);
+  if (entry.type === 'bonus') return [];
+  const layout = byId(gameData.shieldLayouts, entry.shields);
   return layout.lefts.flatMap((left) =>
     layout.rows.flatMap((row, r) =>
       [...row].flatMap((cell, c) =>
@@ -162,13 +214,15 @@ function buildShields(level: number): Block[] {
 function buildFormation(level: number): Enemy[] {
   const entry = levelEntry(level);
   const enemies: Enemy[] = [];
+  if (entry.type === 'boss') return enemies;
   byId(gameData.formations, entry.formation).rows.forEach((line, row) => {
     const type = byId(gameData.enemyTypes, entry.enemyRows[row]!);
     const points = gameData.scoring.rowPoints[row]! * type.pointsFactor;
     [...line].forEach((cell, col) => {
       if (cell !== '#') return;
       const place = { x: 120 + col * 54, y: entry.top + row * 42, row, col };
-      enemies.push({ ...place, type: type.id, hp: type.hits, points });
+      const off = type.sway ? Math.sin(col) * type.sway.width : 0;
+      enemies.push({ ...place, type: type.id, hp: type.hits, points, off });
     });
   });
   return enemies;
@@ -187,6 +241,25 @@ export function loadLevel(game: Game, level: number): void {
   game.dir = 1;
   game.enemyCooldown = 1;
   game.shields = buildShields(level);
+  const entry = levelEntry(level);
+  game.boss =
+    entry.type === 'boss'
+      ? {
+          x: WIDTH / 2,
+          y: BOSS_Y,
+          dir: 1,
+          hp: entry.hp,
+          maxHp: entry.hp,
+          // One Boss to each ten Levels.
+          rank: level / 10,
+          clock: 0,
+          cooldown: 1,
+        }
+      : null;
+  game.bonusTime = entry.type === 'bonus' ? entry.seconds : 0;
+  game.clock = 0;
+  game.diveIn = diving?.first ?? 0;
+  game.result = undefined;
   game.bonus = null;
   game.bonusIn = wait(game.random, gameData.powerUps.bonusTarget.first);
 }
@@ -207,6 +280,10 @@ export function createRun(random: () => number, startLevel: unknown = 1): Game {
     dir: 1,
     enemyCooldown: 0,
     shields: [],
+    boss: null,
+    bonusTime: 0,
+    clock: 0,
+    diveIn: 0,
     nextLifeAt: gameData.scoring.extraLifeEvery,
     bonus: null,
     bonusIn: 0,
@@ -289,7 +366,8 @@ function addScore(game: Game, points: number, events: GameEvent[]) {
 }
 
 function destroy(game: Game, enemy: Enemy, events: GameEvent[]) {
-  const { x, y, points } = enemy;
+  const { points } = enemy;
+  const { x, y } = enemyPosition(enemy);
   game.enemies.splice(game.enemies.indexOf(enemy), 1);
   events.push({ type: 'enemyDestroyed', points, x, y });
   addScore(game, points, events);
@@ -310,20 +388,56 @@ function takeBonus(game: Game, events: GameEvent[]) {
   addScore(game, points, events);
 }
 
-/** A strong shot clears the enemy fire and every enemy in its path; shields let it through. */
-function sweep(game: Game, shot: Shot, events: GameEvent[]) {
-  const half = gameData.powerUps.strong.width / 2;
+const hitsBoss = (game: Game, shot: Shot, halfW = 0) =>
+  game.boss !== null &&
+  hits(shot, game.boss.x, game.boss.y, BOSS_HALF_W + halfW, BOSS_HALF_H);
+
+function hurtBoss(game: Game, damage: number, events: GameEvent[]) {
+  const boss = game.boss!;
+  boss.hp = Math.max(0, boss.hp - damage);
+  if (boss.hp > 0) {
+    events.push({ type: 'bossHit', x: boss.x, y: boss.y + 30 });
+    return;
+  }
+  const entry = levelEntry(game.level);
+  if (entry.type !== 'boss') return;
+  const { x, y } = boss;
+  game.boss = null;
+  // Its shots go with it.
+  game.enemyShots = [];
+  game.shout = SHOUT_SECONDS;
+  events.push({ type: 'bossDefeated', level: game.level, points: entry.bonus, x, y });
+  addScore(game, entry.bonus, events);
+}
+
+/**
+ * A strong shot clears the enemy fire and every enemy in its path; shields let it through. A Boss
+ * stops it, and then it says false.
+ */
+function sweep(game: Game, shot: Shot, events: GameEvent[]): boolean {
+  const { width, bossDamage } = gameData.powerUps.strong;
+  const half = width / 2;
   game.enemyShots = game.enemyShots.filter((s) => !hits(s, shot.x, shot.y, half + 4, 20));
   if (hitsBonus(game, shot, half)) takeBonus(game, events);
-  const met = game.enemies.filter((e) => hits(shot, e.x, e.y, ENEMY_W / 2 + half, ENEMY_H / 2));
+  if (hitsBoss(game, shot, half)) {
+    hurtBoss(game, bossDamage, events);
+    return false;
+  }
+  const met = game.enemies.filter((enemy) => {
+    const { x, y } = enemyPosition(enemy);
+    return hits(shot, x, y, ENEMY_W / 2 + half, ENEMY_H / 2);
+  });
   for (const enemy of met) destroy(game, enemy, events);
+  return true;
 }
 
 /** The share of the Formation already destroyed. */
 const thinned = (game: Game) => 1 - game.enemies.length / game.total;
 
 function moveFormation(game: Game, events: GameEvent[]) {
-  const { speed } = levelEntry(game.level);
+  const entry = levelEntry(game.level);
+  if (entry.type === 'boss') return;
+  const { speed } = entry;
   const dx = game.dir * speed * (1 + 4 * thinned(game) ** 2) * STEP;
   const xs = game.enemies.map((e) => e.x);
   const edge =
@@ -332,32 +446,111 @@ function moveFormation(game: Game, events: GameEvent[]) {
       : Math.min(...xs) + dx - ENEMY_W / 2;
   if (edge > WIDTH - 10 || edge < 10) {
     game.dir = game.dir === 1 ? -1 : 1;
-    for (const e of game.enemies) e.y += 16;
+    // A bonus Level never comes closer.
+    if (entry.type !== 'bonus') for (const e of game.enemies) e.y += 16;
   } else {
     for (const e of game.enemies) e.x += dx;
   }
   game.shields = game.shields.filter(
     (b) =>
-      !game.enemies.some(
-        (e) => Math.abs(b.x - e.x) < ENEMY_W / 2 && Math.abs(b.y - e.y) < ENEMY_H / 2,
-      ),
+      !game.enemies.some((enemy) => {
+        const { x, y } = enemyPosition(enemy);
+        return Math.abs(b.x - x) < ENEMY_W / 2 && Math.abs(b.y - y) < ENEMY_H / 2;
+      }),
   );
   if (game.enemies.some((e) => e.y + ENEMY_H / 2 >= HERO_Y - 16)) end(game, 'invaded', events);
 }
 
+/** The Hero loses a Life and is invulnerable for a while; the enemy fire is gone. */
+function loseLife(game: Game, events: GameEvent[]) {
+  game.lives -= 1;
+  game.enemyShots = [];
+  game.invulnerable = INVULNERABLE_SECONDS;
+  events.push({ type: 'lifeLost', lives: game.lives, x: game.heroX, y: HERO_Y });
+  if (game.lives <= 0) end(game, 'lives', events);
+}
+
+const isProtected = (game: Game) => game.invulnerable > 0 || game.timers.shield > 0;
+
+/** Zig-zag enemies sway; now and then a diver swoops at the Hero. */
+function moveSpecials(game: Game, events: GameEvent[]) {
+  for (const enemy of game.enemies) {
+    const { sway } = enemyTypeOf(enemy.type);
+    if (sway) enemy.off = Math.sin(game.clock * sway.rate + enemy.col) * sway.width;
+  }
+  if (!diving) return;
+  game.diveIn -= STEP;
+  if (game.diveIn <= 0) {
+    game.diveIn = wait(game.random, diving.every);
+    const waiting = game.enemies.filter((e) => !e.dive && enemyTypeOf(e.type).dive);
+    const next = waiting[Math.floor(game.random() * waiting.length)];
+    if (next) next.dive = enemyPosition(next);
+  }
+  for (const enemy of [...game.enemies]) {
+    const { dive } = enemy;
+    if (!dive) continue;
+    const { fall, drift } = enemyTypeOf(enemy.type).dive!;
+    dive.y += fall * STEP;
+    dive.x += Math.max(-drift * STEP, Math.min(drift * STEP, game.heroX - dive.x));
+    if (dive.y > HEIGHT + ENEMY_H) {
+      // Missed: back to its place.
+      enemy.dive = undefined;
+    } else if (
+      Math.abs(dive.x - game.heroX) <= HERO_HALF + 12 &&
+      Math.abs(dive.y - HERO_Y) <= 20
+    ) {
+      // It crashes into the Hero, and pays nothing.
+      game.enemies.splice(game.enemies.indexOf(enemy), 1);
+      if (isProtected(game)) events.push({ type: 'enemyHit', x: dive.x, y: dive.y });
+      else loseLife(game, events);
+      if (game.cause) return;
+    }
+  }
+}
+
 function enemyFire(game: Game) {
+  const entry = levelEntry(game.level);
+  if (entry.type !== 'standard') return;
   game.enemyCooldown -= STEP;
   if (game.enemyCooldown > 0) return;
-  game.enemyCooldown = levelEntry(game.level).fireEvery / (1 + thinned(game));
+  game.enemyCooldown = entry.fireEvery / (1 + thinned(game));
   // Only the lowest enemy of a column shoots.
   const front = new Map<number, Enemy>();
   for (const e of game.enemies) {
+    if (e.dive) continue;
     const known = front.get(e.col);
     if (!known || known.row < e.row) front.set(e.col, e);
   }
   const shooters = [...front.values()];
   const shooter = shooters[Math.floor(game.random() * shooters.length)];
-  if (shooter) game.enemyShots.push({ x: shooter.x, y: shooter.y + 16 });
+  if (!shooter) return;
+  const { x, y } = enemyPosition(shooter);
+  game.enemyShots.push({ x, y: y + 16 });
+}
+
+/** Two attacks take turns: a fan aimed at the Hero, and a rain. */
+function moveBoss(game: Game, boss: Boss) {
+  const entry = levelEntry(game.level);
+  if (entry.type !== 'boss') return;
+  const { speed, patternSeconds, fan, rain } = entry;
+  boss.x += boss.dir * speed * STEP;
+  if (boss.x >= WIDTH - BOSS_MARGIN) boss.dir = -1;
+  if (boss.x <= BOSS_MARGIN) boss.dir = 1;
+  boss.clock += STEP;
+  boss.cooldown -= STEP;
+  if (boss.cooldown > 0) return;
+  const y = boss.y + 50;
+  if (Math.floor(boss.clock / patternSeconds) % 2 === 0) {
+    boss.cooldown = fan.every;
+    const aim = ((game.heroX - boss.x) / (HERO_Y - y)) * fan.speed;
+    for (const off of fan.spread) {
+      game.enemyShots.push({ x: boss.x, y, vx: aim + off, vy: fan.speed });
+    }
+  } else {
+    boss.cooldown = rain.every;
+    const x = boss.x + (game.random() - 0.5) * rain.width;
+    game.enemyShots.push({ x, y, vx: 0, vy: rain.speed });
+  }
 }
 
 function moveHeroShots(game: Game, events: GameEvent[]) {
@@ -366,16 +559,20 @@ function moveHeroShots(game: Game, events: GameEvent[]) {
     shot.y -= HERO_SHOT_SPEED * STEP;
     shot.x += (shot.vx ?? 0) * STEP;
     if (shot.y < 0 || shot.x < 0 || shot.x > WIDTH) return false;
-    if (shot.strong) {
-      sweep(game, shot, events);
-      return true;
-    }
+    if (shot.strong) return sweep(game, shot, events);
     if (hitsShield(game, shot, fromY)) return false;
     if (hitsBonus(game, shot)) {
       takeBonus(game, events);
       return false;
     }
-    const enemy = game.enemies.find((e) => hits(shot, e.x, e.y, ENEMY_W / 2, ENEMY_H / 2));
+    if (hitsBoss(game, shot)) {
+      hurtBoss(game, 1, events);
+      return false;
+    }
+    const enemy = game.enemies.find((e) => {
+      const { x, y } = enemyPosition(e);
+      return hits(shot, x, y, ENEMY_W / 2, ENEMY_H / 2);
+    });
     if (!enemy) return true;
     enemy.hp -= 1;
     if (enemy.hp > 0) events.push({ type: 'enemyHit', x: shot.x, y: shot.y });
@@ -387,21 +584,18 @@ function moveHeroShots(game: Game, events: GameEvent[]) {
 function moveEnemyShots(game: Game, events: GameEvent[]) {
   game.enemyShots = game.enemyShots.filter((shot) => {
     const fromY = shot.y;
-    shot.y += ENEMY_SHOT_SPEED * STEP;
+    shot.y += (shot.vy ?? ENEMY_SHOT_SPEED) * STEP;
+    shot.x += (shot.vx ?? 0) * STEP;
     return shot.y <= HEIGHT && !hitsShield(game, shot, fromY);
   });
   const hit = game.enemyShots.find((s) => hits(s, game.heroX, HERO_Y, HERO_HALF, 14));
   if (!hit) return;
   // An invulnerable or shielded Hero swallows the shot.
-  if (game.invulnerable > 0 || game.timers.shield > 0) {
+  if (isProtected(game)) {
     game.enemyShots = game.enemyShots.filter((s) => s !== hit);
     return;
   }
-  game.lives -= 1;
-  game.enemyShots = [];
-  game.invulnerable = INVULNERABLE_SECONDS;
-  events.push({ type: 'lifeLost', lives: game.lives, x: game.heroX, y: HERO_Y });
-  if (game.lives <= 0) end(game, 'lives', events);
+  loseLife(game, events);
 }
 
 function moveBonusTarget(game: Game) {
@@ -455,17 +649,35 @@ function moveDrops(game: Game, events: GameEvent[]) {
   });
 }
 
-function clearLevel(game: Game, events: GameEvent[]) {
-  const bonus = gameData.scoring.levelClearBonus;
-  events.push({ type: 'levelCleared', level: game.level, bonus });
-  addScore(game, bonus, events);
-  game.shout = SHOUT_SECONDS;
+/** On to the next Level, or the Run is completed. */
+function nextLevel(game: Game, events: GameEvent[], result?: LevelResult) {
   if (game.level >= LAST_LEVEL) {
     end(game, 'completed', events);
     return;
   }
   loadLevel(game, game.level + 1);
+  game.result = result;
   events.push({ type: 'levelStarted', level: game.level });
+}
+
+/** Moves on when the Level is over: the Boss destroyed, the enemies gone, or the time up. */
+function finishLevel(game: Game, events: GameEvent[]) {
+  const entry = levelEntry(game.level);
+  if (entry.type === 'boss') {
+    // The Boss bonus is paid on the hit that destroys it; there is no clear bonus.
+    if (!game.boss) nextLevel(game, events, { kind: 'bossBonus', points: entry.bonus });
+  } else if (game.enemies.length === 0) {
+    const { levelClearBonus, bonusClearBonus } = gameData.scoring;
+    const timed = entry.type === 'bonus';
+    const bonus = timed ? bonusClearBonus : levelClearBonus;
+    events.push({ type: 'levelCleared', level: game.level, bonus });
+    addScore(game, bonus, events);
+    game.shout = SHOUT_SECONDS;
+    nextLevel(game, events, timed ? { kind: 'bonusCleared', points: bonus } : undefined);
+  } else if (entry.type === 'bonus' && game.bonusTime === 0) {
+    events.push({ type: 'timeUp', level: game.level });
+    nextLevel(game, events, { kind: 'timeUp' });
+  }
 }
 
 /** One step of `STEP` seconds. */
@@ -487,17 +699,24 @@ export function step(game: Game, input: Input): GameEvent[] {
   game.invulnerable = Math.max(0, game.invulnerable - STEP);
   game.cooldown = Math.max(0, game.cooldown - STEP);
   tickPowerUps(game);
+  game.clock += STEP;
+  game.bonusTime = countDown(game.bonusTime);
   if (input.fire) fire(game, events);
 
-  if (game.enemies.length > 0) {
+  if (game.boss) {
+    moveBoss(game, game.boss);
+  } else if (game.enemies.length > 0) {
     moveFormation(game, events);
+    if (game.cause) return events;
+    moveSpecials(game, events);
     if (game.cause) return events;
     enemyFire(game);
   }
-  moveBonusTarget(game);
+  // A Boss Level has no Bonus Target.
+  if (levelEntry(game.level).type !== 'boss') moveBonusTarget(game);
   moveDrops(game, events);
   moveHeroShots(game, events);
   moveEnemyShots(game, events);
-  if (!game.cause && game.enemies.length === 0) clearLevel(game, events);
+  if (!game.cause) finishLevel(game, events);
   return events;
 }

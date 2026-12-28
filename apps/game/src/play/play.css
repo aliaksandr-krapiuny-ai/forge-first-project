@@ -2,6 +2,7 @@
 .play {
   --color-game-scrim: rgb(15 21 48 / 0.9);
   --spacing-game-panel-width: 440px;
+  --color-boss-health-track: #333c66;
 
   display: flex;
   align-items: center;
@@ -70,6 +71,22 @@
 
 .play-chip-strong {
   border-color: var(--color-accent);
+}
+
+/* Top centre, below the chip row. */
+.play-boss-bar {
+  position: absolute;
+  top: 32px;
+  left: 31.25%;
+  width: 37.5%;
+  height: 10px;
+  overflow: hidden;
+  background: var(--color-boss-health-track);
+  pointer-events: none;
+}
+
+.play-boss-bar > div {
+  height: 100%;
 }
 
 /* In the gap above the Cover Shields: they begin at 80% of the height. */

@@ -34,7 +34,7 @@ describe.each(skins)('the $id skin', (skin) => {
     expect(skin.name).toBeTruthy();
     expect(skin.startLabel).toBeTruthy();
     expect(skin.sound.music.melody.length).toBeGreaterThan(0);
-    expect(Object.keys(skin.sound.cues)).toHaveLength(10);
+    expect(Object.keys(skin.sound.cues)).toHaveLength(11);
     expect(skin.shout).toBeTruthy();
     expect(skin.strongName).toBeTruthy();
   });
@@ -50,6 +50,7 @@ describe.each(skins)('the $id skin', (skin) => {
     'strongShot',
     'bonus',
     'drop',
+    'boss',
   ] as const;
 
   it.each(PARTS)(
@@ -74,6 +75,7 @@ describe.each(skins)('the $id skin', (skin) => {
             skin.drop(ctx, at.x, at.y, kind),
           ),
         enemyShot: () => skin.enemyShot(ctx, at),
+        boss: () => [1, 2, 3].forEach((rank) => skin.boss(ctx, { ...at, rank }, 3)),
       };
       draw[part]();
       expect(calls.length).toBeGreaterThan(0);
@@ -87,6 +89,20 @@ describe.each(skins)('the $id skin', (skin) => {
       return [...calls, ...colors].join();
     };
     expect(drawn(true)).not.toBe(drawn(false));
+  });
+
+  it('draws each of its three Bosses unlike the others', () => {
+    const drawn = [1, 2, 3].map((rank) => {
+      const { ctx, calls, colors } = recorder();
+      skin.boss(ctx, { x: 400, y: 130, rank }, 3);
+      return [...calls, ...colors].join();
+    });
+    expect(new Set(drawn).size).toBe(3);
+  });
+
+  it.each([10, 21])('draws Level %i without error', (level) => {
+    const game = createRun(() => 0, level);
+    expect(() => render(recorder().ctx, game, skin, 5)).not.toThrow();
   });
 
   it('draws a whole Run without error', () => {
@@ -119,6 +135,8 @@ describe('the holidays', () => {
       skins.map((s) => s.shout),
       skins.map((s) => s.strongName),
       skins.map((s) => s.spark),
+      skins.map((s) => s.bands),
+      skins.map((s) => s.bossHealth),
     ];
     for (const values of perSkin) expect(new Set(values).size).toBe(3);
   });

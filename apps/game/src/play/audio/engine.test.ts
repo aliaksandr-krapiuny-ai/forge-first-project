@@ -140,6 +140,8 @@ describe('sounds', () => {
     ['levelStarted', 'levelStarted'],
     ['runEnded', 'runEnded'],
     ['bonusHit', 'bonus'],
+    ['bossHit', 'hit'],
+    ['bossDefeated', 'bossDown'],
     ['pickup', 'pickup'],
   ] as const)('sounds the event %s with the cue %s', (type, name) => {
     expect(cueOf({ type } as GameEvent)).toBe(name);
@@ -149,6 +151,10 @@ describe('sounds', () => {
   it('has its own cue for the strong weapon, and none for an earned Life', () => {
     expect(cueOf({ type: 'pickup', kind: 'strong', x: 0, y: 0 })).toBe('strong');
     expect(cueOf({ type: 'life', lives: 4, full: false, x: 0, y: 0 })).toBeNull();
+  });
+
+  it('is silent when the time of a bonus Level runs out', () => {
+    expect(cueOf({ type: 'timeUp', level: 5 })).toBeNull();
   });
 
   it('has no game-over cue for a completed Run', () => {
