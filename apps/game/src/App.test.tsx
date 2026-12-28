@@ -69,19 +69,14 @@ describe('device rule', () => {
   });
 
   it.each([
-    [1279, 720],
-    [1280, 719],
-  ])('shows only the notice at %i×%i and restores the page on resize', async (width, height) => {
-    setUserAgent(OLD_CHROME);
+    [360, 640],
+    [800, 600],
+    [1279, 719],
+  ])('shows the normal page at %i×%i', async (width, height) => {
     setViewport(width, height);
     await openApp();
-    expect(deviceNotice()).not.toBeNull();
-    expect(title()).toBeNull();
-    expect(screen.queryByRole('button', { name: strings.dismiss })).toBeNull();
-
-    setViewport(1920, 1080);
-    expect(deviceNotice()).toBeNull();
     expect(title()).not.toBeNull();
+    expect(deviceNotice()).toBeNull();
   });
 
   it('shows only the notice on a phone or tablet, even with a large viewport', async () => {
@@ -147,9 +142,13 @@ describe('browser banner', () => {
     expect(banner()).toBeNull();
 
     // Storage cannot remember it, so it stays closed only if the page stays mounted.
-    setViewport(800, 600);
+    const switchInput = (handheld: boolean) => {
+      isHandheld = handheld;
+      act(() => mediaListeners.forEach((listener) => listener()));
+    };
+    switchInput(true);
     expect(deviceNotice()).not.toBeNull();
-    setViewport(1280, 720);
+    switchInput(false);
     expect(title()).not.toBeNull();
     expect(banner()).toBeNull();
   });

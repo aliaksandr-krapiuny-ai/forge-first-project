@@ -26,7 +26,8 @@ Node.js is the only tool you install by hand. No Docker, database server or mail
    npm start
    ```
 
-5. Open <http://localhost:3000> in Chrome, Edge, Firefox or Safari, in a window of at least 1280×720.
+5. Open <http://localhost:3000> in Chrome, Edge, Firefox or Safari on a computer.
+   The game is played with the keyboard; a window of 1280×720 or more shows it without scrolling.
 
 Stop the server with `Ctrl+C`. Run only one of `npm start`, `npm run dev` or `npm run setup` at a time:
 they share the database folder.
@@ -48,7 +49,7 @@ and start a Christmas run.
 
 The first Run of each holiday opens with **How to play**. Pause also has **Quit** and the Music and
 Sound effects volumes, and every resume counts down 3, 2, 1. The Run pauses by itself when the tab
-loses focus or the window gets smaller than 1280×720.
+loses focus.
 
 A finished or quit Run is saved and listed under **Your results**. Until the server does this, a
 stand-in keeps Best Scores and results for the browser tab only (`apps/game/src/play/saves.ts`). While

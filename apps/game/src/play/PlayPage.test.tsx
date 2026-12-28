@@ -36,6 +36,13 @@ function setViewport(width: number, height: number) {
   Object.assign(window, { innerWidth: width, innerHeight: height });
 }
 
+/** A touch device gets the notice instead of the page. */
+function setHandheld(handheld: boolean) {
+  window.matchMedia = vi.fn((query: string) => ({
+    matches: handheld && query.includes('coarse'),
+  })) as unknown as typeof window.matchMedia;
+}
+
 /** Closes "How to play", when the holiday still shows it. */
 function dismissHowTo() {
   const start = screen.queryByRole('button', { name: text.howTo.start });
@@ -467,14 +474,14 @@ describe('pause', () => {
     expect(paused()).toBeNull();
   });
 
-  it('comes by itself in a small window, and the Run is intact when it grows again', () => {
+  it('comes by itself under the device notice, and the Run is intact when it goes', () => {
     startRun('4');
     const before = state();
-    setViewport(1279, 720);
+    setHandheld(true);
     play(1);
     expect(screen.getByText(text.awayHint)).toBeTruthy();
     button(text.resume).blur();
-    setViewport(1280, 720);
+    setHandheld(false);
     play(1);
     expect(document.activeElement).toBe(button(text.resume));
     expect(state()).toEqual(before);
@@ -519,9 +526,9 @@ describe('Game Over', () => {
   it('takes no key while the notice hides the page', () => {
     startRun();
     lose();
-    setViewport(1279, 720);
+    setHandheld(true);
     key('Escape');
-    setViewport(1280, 720);
+    setHandheld(false);
     play(0.1);
     expect(over()).not.toBeNull();
   });
@@ -771,19 +778,19 @@ describe('sound', () => {
     expect(music()).toBe(true);
   });
 
-  it('stops the menu tune in a hidden tab or a small window, and brings it back', () => {
+  it('stops the menu tune in a hidden tab or under the notice, and brings it back', () => {
     render(<PlayPage />);
     fireEvent.pointerUp(document.body);
     hide(true);
     expect(music()).toBe(false);
     hide(false);
     expect(music()).toBe(true);
-    setViewport(1279, 720);
+    setHandheld(true);
     act(() => void window.dispatchEvent(new Event('resize')));
     expect(music()).toBe(false);
     key('KeyM');
     expect(loadSettings().muted).toBe(false);
-    setViewport(1280, 720);
+    setHandheld(false);
     act(() => void window.dispatchEvent(new Event('resize')));
     expect(music()).toBe(true);
   });
@@ -1205,12 +1212,12 @@ describe('dialogs and focus', () => {
       },
       () => strings.retry,
     ],
-  ])('gives the focus back on %s after a small window', (_, open, label) => {
+  ])('gives the focus back on %s after the device notice', (_, open, label) => {
     open();
     button(label()).blur();
-    setViewport(1279, 720);
+    setHandheld(true);
     play(0.1);
-    setViewport(1280, 720);
+    setHandheld(false);
     play(0.1);
     expect(document.activeElement).toBe(button(label()));
   });

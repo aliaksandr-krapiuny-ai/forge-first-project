@@ -46,7 +46,7 @@ test('a Run without a session: nickname, start, Game Over, Retry, Menu', async (
   expect(await read(page)).toMatchObject({ level: 10, lives: 3, score: 0 });
   // A Boss Level.
   await expect(page.getByRole('meter', { name: 'Boss health' })).toBeVisible();
-  // All of the game is inside 1280×720: the page hides what overflows, so it cannot be scrolled to.
+  // At 1280×720 all of the game is on screen, without scrolling.
   for (const part of ['.play-hud', '.play-keys']) {
     const box = (await page.locator(part).boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
@@ -73,14 +73,11 @@ test('a Run without a session: nickname, start, Game Over, Retry, Menu', async (
   await page.keyboard.press('Escape');
   await expect(resume).toBeHidden();
 
-  // A smaller window pauses under the notice; a larger one brings the Run back.
-  await page.setViewportSize({ width: 1279, height: 720 });
-  await expect(page.getByText('Desktop browser required (min 1280×720)')).toBeVisible();
+  // A smaller window keeps the game on screen, with no notice.
+  await page.setViewportSize({ width: 800, height: 600 });
+  await expect(page.locator('.play canvas')).toBeVisible();
+  await expect(page.getByText('Desktop browser required')).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 720 });
-  await expect(page.getByText('Paused while you were away')).toBeVisible();
-  await expect(resume).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(resume).toBeHidden();
 
   // Space is down when the last Life goes: that must not press Retry.
   await page.keyboard.down('Space');
