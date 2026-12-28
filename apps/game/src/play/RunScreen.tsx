@@ -1,16 +1,37 @@
 /** A Run: the frame loop and keys, the playfield, and the HTML around and over it. */
 import { gameData } from '@holiday-invaders/game-data';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { isDeviceSupported } from '../device/deviceSupport.ts';
 import { keepFocus } from '../pages/parts.tsx';
 import { strings } from '../strings.ts';
 import { AudioStateButton } from './AudioControls.tsx';
-import type { AudioSettings } from './audio/settings.ts';
+import type { AudioSettings, AudioSwitch, VolumeKey } from './audio/settings.ts';
 import { cueOf } from './audio/sounds.ts';
 import { createFx } from './fx.ts';
+import {
+  ConfirmQuit,
+  EndPanel,
+  endTitle,
+  HowToPlay,
+  PausePanel,
+  points,
+  saveText,
+} from './Panels.tsx';
 import { render } from './render.ts';
-import { createRun, type Game, HEIGHT, type LevelResult, STEP, step, WIDTH } from './rules.ts';
+import {
+  createRun,
+  type Game,
+  type GameEvent,
+  HEIGHT,
+  type LevelResult,
+  quit,
+  STEP,
+  step,
+  WIDTH,
+} from './rules.ts';
+import { saveQueue } from './saves.ts';
+import { hasSeenHowTo, markHowToSeen } from './seen.ts';
 import type { Skin } from './skins/types.ts';
 import { installTestHook } from './testHook.ts';
 import { createTiming, planSteps } from './timing.ts';
@@ -24,8 +45,19 @@ const PAUSE_KEYS = ['KeyP', 'Escape'];
 /** The keys that press a focused button. */
 const BUTTON_KEYS = ['Space', 'Enter', 'NumpadEnter'];
 
-/** `away`: paused by the game itself, because the tab or the window could not be played. */
-type Pause = 'asked' | 'away' | undefined;
+/** What holds the Run still; nothing while it is played. */
+type Overlay = 'howto' | 'paused' | 'confirm' | 'countdown' | undefined;
+
+const COUNTDOWN_SECONDS = 3;
+
+const subscribeNetwork = (change: () => void) => {
+  window.addEventListener('online', change);
+  window.addEventListener('offline', change);
+  return () => {
+    window.removeEventListener('online', change);
+    window.removeEventListener('offline', change);
+  };
+};
 
 /** What the HTML shows of a Run; it is drawn again only when one of these changes. */
 const viewOf = (game: Game) => {
@@ -53,8 +85,6 @@ type View = ReturnType<typeof viewOf>;
 const same = (a: View, b: View) =>
   (Object.keys(a) as (keyof View)[]).every((key) => a[key] === b[key]);
 
-const points = (value: number) => value.toLocaleString('en-US');
-
 const resultText = (result: LevelResult) => {
   const text = strings.play;
   switch (result.kind) {
@@ -78,15 +108,19 @@ const hintOf = (level: number) => {
 const CHIPS = ['rapid', 'spread', 'shield', 'strong'] as const;
 
 interface Props {
+  /** The nickname the Run is saved under. */
+  player: string;
   skin: Skin;
   startLevel: number;
   onMenu: () => void;
   sound: Sound;
   settings: AudioSettings;
-  toggle: (key: keyof AudioSettings) => void;
+  toggle: (key: AudioSwitch) => void;
+  setVolume: (key: VolumeKey, value: number) => void;
 }
 
-export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }: Props) {
+export function RunScreen(props: Props) {
+  const { player, skin, startLevel, onMenu, sound, settings, toggle, setVolume } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
   const primary = useRef<HTMLButtonElement>(null);
   const [first] = useState(() => createRun(Math.random, startLevel));
@@ -96,9 +130,23 @@ export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }:
   );
   const [view, setView] = useState(() => viewOf(first));
   const shown = useRef(view);
-  const [pause, setPause] = useState<Pause>();
+  const [queue] = useState(saveQueue);
+  const [firstRun] = useState(() => queue.service.start(player, skin.id));
+  const run = useRef(firstRun);
+  const [firstOverlay] = useState<Overlay>(() => (hasSeenHowTo(skin.id) ? undefined : 'howto'));
+  const [overlay, setOverlay] = useState(firstOverlay);
   // Read by the key and frame handlers, which are set up once.
-  const paused = useRef<Pause>(undefined);
+  const current = useRef(firstOverlay);
+  /** Paused by the game itself, because the tab or the window could not be played. */
+  const [away, setAway] = useState(false);
+  const [fromConfirm, setFromConfirm] = useState(false);
+  /** Seconds left of the countdown, and the digit shown. */
+  const countdown = useRef(0);
+  const [digit, setDigit] = useState(COUNTDOWN_SECONDS);
+  /** Lives lost in this Run: each one starts the emphasis afresh. */
+  const [hurt, setHurt] = useState(0);
+  const online = useSyncExternalStore(subscribeNetwork, () => navigator.onLine);
+  useSyncExternalStore(queue.subscribe, queue.version);
   const menu = useRef(onMenu);
   menu.current = onMenu;
   const keys = useRef({
@@ -114,24 +162,77 @@ export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }:
     keys.current.tapped.clear();
     keys.current.armed.clear();
   };
-  const setPaused = (next: Pause) => {
+  const show = (next: Overlay) => {
     releaseKeys();
-    paused.current = next;
-    setPause(next);
+    current.current = next;
+    setOverlay(next);
     // Now: a hidden tab draws no frame that would do it.
     if (next) {
       sound.music(null);
       sound.hush();
     }
   };
-  const retry = () => {
-    game.current = createRun(Math.random, startLevel);
-    fx.clear();
-    sound.hush();
+  const pause = (byItself: boolean) => {
+    setAway(byItself);
+    setFromConfirm(false);
+    show('paused');
+  };
+  const resume = () => {
+    countdown.current = COUNTDOWN_SECONDS;
+    setDigit(COUNTDOWN_SECONDS);
+    show('countdown');
+  };
+  const cancelQuit = () => {
+    setFromConfirm(true);
+    show('paused');
+  };
+  const dismissHowTo = () => {
+    markHowToSeen(skin.id);
+    show(undefined);
+  };
+  /** Sounds and shows what the rules reported, and hands in a Run that has ended. */
+  const handle = (events: GameEvent[]) => {
+    for (const event of events) {
+      const cue = cueOf(event);
+      if (cue) sound.play(skin.sound.cues[cue]);
+      fx.add(event, skin);
+      if (event.type === 'lifeLost') setHurt((n) => n + 1);
+      // The moments on which the rules start the shout.
+      // What completes the Run shows no shout, so none is spoken.
+      const moved = event.type === 'levelCleared' || event.type === 'bossDefeated';
+      if (
+        (moved && !game.current.cause) ||
+        (event.type === 'pickup' && event.kind === 'strong')
+      ) {
+        sound.say(skin.shout, skin.voicePitch);
+      }
+      if (event.type === 'runEnded') {
+        const { runId, best } = run.current;
+        const { level } = game.current;
+        queue.submit({ runId, player, holiday: skin.id, score: event.score, level }, best);
+      }
+    }
+  };
+  const confirmQuit = () => {
+    handle(quit(game.current));
+    show(undefined);
     shown.current = viewOf(game.current);
     setView(shown.current);
-    setPaused(undefined);
   };
+  const retry = () => {
+    game.current = createRun(Math.random, startLevel);
+    // Reads the Best Score afresh.
+    run.current = queue.service.start(player, skin.id);
+    fx.clear();
+    sound.hush();
+    setHurt(0);
+    shown.current = viewOf(game.current);
+    setView(shown.current);
+    show(undefined);
+  };
+  // The effect below is set up once: it reaches the functions of the latest render through this.
+  const actions = useRef({ pause, resume, cancelQuit, dismissHowTo, handle });
+  actions.current = { pause, resume, cancelQuit, dismissHowTo, handle };
 
   useEffect(() => {
     const ctx = canvas.current!.getContext('2d');
@@ -148,14 +249,22 @@ export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }:
     let time = 0;
     let supported = true;
 
-    /** A panel is open over the playfield. */
-    const stopped = () => paused.current !== undefined || game.current.cause !== undefined;
-    const away = () => {
+    /** The Run does not advance: something is over the playfield, or it has ended. */
+    const stopped = () => current.current !== undefined || game.current.cause !== undefined;
+    const leave = () => {
       held.clear();
-      if (!stopped()) setPaused('away');
+      const open = current.current;
+      if (!game.current.cause && (open === undefined || open === 'countdown')) {
+        actions.current.pause(true);
+      }
     };
     const hidden = () => {
-      if (document.hidden) away();
+      if (document.hidden) leave();
+    };
+    /** A key held since before a panel opened must not press its button. */
+    const arm = (event: KeyboardEvent) => {
+      if (event.repeat) event.preventDefault();
+      else armed.add(event.code);
     };
 
     const down = (event: KeyboardEvent) => {
@@ -163,23 +272,48 @@ export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }:
       // The notice hides the page: no key may act on what cannot be seen.
       if (!isDeviceSupported(window)) return;
       const { code, repeat } = event;
-      if (stopped()) {
-        if (BUTTON_KEYS.includes(code)) {
-          // A key held since before the panel opened must not press its button.
-          if (repeat) event.preventDefault();
-          else armed.add(code);
-        } else if (!repeat && paused.current && PAUSE_KEYS.includes(code)) {
-          event.preventDefault();
-          setPaused(undefined);
-        } else if (!repeat && game.current.cause && code === 'Escape') {
+      if (game.current.cause) {
+        if (BUTTON_KEYS.includes(code)) arm(event);
+        else if (!repeat && code === 'Escape') {
           event.preventDefault();
           menu.current();
         }
         return;
       }
+      switch (current.current) {
+        case 'howto':
+          if (!BUTTON_KEYS.includes(code) && code !== 'Escape') return;
+          event.preventDefault();
+          if (!repeat) actions.current.dismissHowTo();
+          return;
+        case 'paused':
+          if (BUTTON_KEYS.includes(code)) arm(event);
+          else if (!repeat && PAUSE_KEYS.includes(code)) {
+            event.preventDefault();
+            actions.current.resume();
+          }
+          return;
+        case 'confirm':
+          if (BUTTON_KEYS.includes(code)) arm(event);
+          else if (!repeat && code === 'Escape') {
+            event.preventDefault();
+            actions.current.cancelQuit();
+          }
+          return;
+        case 'countdown':
+          if (PAUSE_KEYS.includes(code)) {
+            event.preventDefault();
+            if (!repeat) actions.current.pause(false);
+          } else if (PLAY_KEYS.includes(code)) {
+            event.preventDefault();
+            // Still down when the countdown ends, it acts; a tap does nothing.
+            held.add(code);
+          }
+          return;
+      }
       if (PAUSE_KEYS.includes(code)) {
         event.preventDefault();
-        if (!repeat) setPaused('asked');
+        if (!repeat) actions.current.pause(false);
         return;
       }
       if (!PLAY_KEYS.includes(code)) return;
@@ -203,10 +337,21 @@ export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }:
 
       // A window too small for the game shows the device notice instead.
       const fits = isDeviceSupported(window);
-      if (!fits) away();
+      if (!fits) leave();
       // The panel was hidden under the notice and lost the focus.
       else if (!supported) primary.current?.focus();
       supported = fits;
+
+      if (current.current === 'countdown') {
+        countdown.current -= Math.min(0.1, elapsed);
+        if (countdown.current <= 1e-6) {
+          // Not `show`: the keys held now stay held.
+          current.current = undefined;
+          setOverlay(undefined);
+        } else {
+          setDigit(Math.ceil(countdown.current - 1e-6));
+        }
+      }
 
       let applied = false;
       if (stopped()) {
@@ -218,20 +363,7 @@ export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }:
           const pressed = (codes: string[]) =>
             codes.some((code) => held.has(code) || (i === 0 && tapped.has(code)));
           const input = { left: pressed(LEFT), right: pressed(RIGHT), fire: pressed(FIRE) };
-          for (const event of step(game.current, input)) {
-            const cue = cueOf(event);
-            if (cue) sound.play(skin.sound.cues[cue]);
-            fx.add(event, skin);
-            // The moments on which the rules start the shout.
-            // What completes the Run shows no shout, so none is spoken.
-            const moved = event.type === 'levelCleared' || event.type === 'bossDefeated';
-            if (
-              (moved && !game.current.cause) ||
-              (event.type === 'pickup' && event.kind === 'strong')
-            ) {
-              sound.say(skin.shout, skin.voicePitch);
-            }
-          }
+          actions.current.handle(step(game.current, input));
           time += STEP;
         }
         if (plan.steps > 0) {
@@ -241,7 +373,7 @@ export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }:
         if (game.current.cause) releaseKeys();
       }
       // The show runs out after the Run ends too, and stands still in a pause.
-      if (!paused.current) fx.update(Math.min(0.1, elapsed));
+      if (!current.current) fx.update(Math.min(0.1, elapsed));
       // The tune plays only while the Run does.
       sound.music(stopped() ? null : skin.sound.music);
 
@@ -259,7 +391,7 @@ export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }:
 
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
-    window.addEventListener('blur', away);
+    window.addEventListener('blur', leave);
     document.addEventListener('visibilitychange', hidden);
     return () => {
       cancelAnimationFrame(frame);
@@ -267,7 +399,7 @@ export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }:
       sound.hush();
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
-      window.removeEventListener('blur', away);
+      window.removeEventListener('blur', leave);
       document.removeEventListener('visibilitychange', hidden);
     };
   }, [skin, sound, fx]);
@@ -277,10 +409,17 @@ export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }:
   const hint = hintOf(level);
   const nameOf = (kind: (typeof CHIPS)[number]) =>
     kind === 'strong' ? skin.strongName : text.powerUps[kind];
+  const status = cause ? queue.status(run.current.runId) : undefined;
 
   return (
-    // A click beside a button must not take the focus from it.
-    <main className="play" onMouseDown={keepFocus}>
+    // A click beside a button must not take the focus from it; a slider must still be dragged.
+    <main
+      className="play"
+      onMouseDown={(event) => {
+        const { target } = event;
+        if (!(target instanceof HTMLInputElement && target.type === 'range')) keepFocus(event);
+      }}
+    >
       <div className="play-column">
         <div className="play-hud">
           <span>{skin.name}</span>
@@ -288,8 +427,12 @@ export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }:
             {text.level} {level} · {text.score} {points(score)}
           </span>
           <span>
-            <AudioStateButton settings={settings} toggle={toggle} /> {text.lives}{' '}
-            <strong>{lives}</strong>
+            <AudioStateButton settings={settings} toggle={toggle} />{' '}
+            {!online && <span className="play-offline">{text.offline}</span>}
+            {text.lives}{' '}
+            <strong key={hurt} className={hurt ? 'play-life-lost' : undefined}>
+              {lives}
+            </strong>
           </span>
         </div>
         <div className="play-field">
@@ -333,8 +476,9 @@ export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }:
             </div>
           )}
           <div aria-live="polite">
-            {interstitial && !cause && (
-              <div className="play-banner">
+            {/* Not under "How to play", so that the Level start is announced after it. */}
+            {interstitial && !cause && overlay !== 'howto' && (
+              <div className={`play-banner${overlay === 'countdown' ? ' play-unseen' : ''}`}>
                 <p className="play-title">{text.levelTitle(level)}</p>
                 <p>
                   {text.score} {points(score)} · {text.lives} {lives}
@@ -344,44 +488,49 @@ export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }:
               </div>
             )}
           </div>
-          {pause && !cause && (
-            <div className="play-panel" role="dialog" aria-labelledby="paused-title">
-              <h2 id="paused-title" className="heading">
-                {text.paused}
-              </h2>
-              <p>{pause === 'away' ? text.awayHint : text.resumeHint}</p>
-              <button
-                ref={primary}
-                type="button"
-                className="button-primary"
-                autoFocus
-                onClick={() => setPaused(undefined)}
-              >
-                {text.resume}
-              </button>
-            </div>
+          <div aria-live="polite" className="play-announce">
+            {cause && (
+              <p>
+                {endTitle(cause)}. {cause !== 'completed' && `${text.causes[cause]}. `}
+                {text.runScore} {points(score)}. {text.levelReached} {level}.
+              </p>
+            )}
+            {status && status.state !== 'saving' && (
+              <p>
+                {saveText(status.state)} {status.newBest && text.newBest}
+              </p>
+            )}
+          </div>
+          {overlay === 'howto' && !cause && (
+            <HowToPlay skin={skin} primary={primary} onStart={dismissHowTo} />
           )}
+          {overlay === 'paused' && !cause && (
+            <PausePanel
+              away={away}
+              fromConfirm={fromConfirm}
+              primary={primary}
+              onResume={resume}
+              onQuit={() => show('confirm')}
+              settings={settings}
+              toggle={toggle}
+              setVolume={setVolume}
+            />
+          )}
+          {overlay === 'confirm' && !cause && (
+            <ConfirmQuit primary={primary} onCancel={cancelQuit} onQuit={confirmQuit} />
+          )}
+          {overlay === 'countdown' && !cause && <p className="play-countdown">{digit}</p>}
           {cause && (
-            <div className="play-panel" role="dialog" aria-labelledby="over-title">
-              <h2 id="over-title" className="heading">
-                {cause === 'completed' ? text.moreLevels : text.gameOver}
-              </h2>
-              {cause !== 'completed' && <p>{text.causes[cause]}</p>}
-              <p>{text.runScore}</p>
-              <p className="play-title">{points(score)}</p>
-              <button
-                ref={primary}
-                type="button"
-                className="button-primary"
-                autoFocus
-                onClick={retry}
-              >
-                {strings.retry}
-              </button>
-              <button type="button" className="button-secondary" onClick={onMenu}>
-                {text.menu}
-              </button>
-            </div>
+            <EndPanel
+              cause={cause}
+              score={score}
+              level={level}
+              status={status}
+              results={queue.service.results(player)}
+              primary={primary}
+              onRetry={retry}
+              onMenu={onMenu}
+            />
           )}
         </div>
         <p className="play-keys">{text.keys}</p>

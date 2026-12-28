@@ -5,10 +5,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isDeviceSupported } from '../device/deviceSupport.ts';
 import { createEngine } from './audio/engine.ts';
-import { type AudioSettings, loadSettings, saveSettings } from './audio/settings.ts';
+import {
+  type AudioSettings,
+  type AudioSwitch,
+  loadSettings,
+  saveSettings,
+  type VolumeKey,
+} from './audio/settings.ts';
 import type { Cue, Track } from './audio/sounds.ts';
 
-const KEYS: Record<string, keyof AudioSettings> = {
+const KEYS: Record<string, AudioSwitch> = {
   KeyM: 'muted',
   KeyS: 'effects',
   KeyN: 'music',
@@ -52,9 +58,8 @@ export function useGameAudio() {
     },
   }));
 
-  const toggle = useCallback(
-    (key: keyof AudioSettings) => {
-      const next = { ...current.current, [key]: !current.current[key] };
+  const change = useCallback(
+    (next: AudioSettings) => {
       current.current = next;
       saveSettings(next);
       engine.apply(next);
@@ -62,6 +67,14 @@ export function useGameAudio() {
       setSettings(next);
     },
     [engine],
+  );
+  const toggle = useCallback(
+    (key: AudioSwitch) => change({ ...current.current, [key]: !current.current[key] }),
+    [change],
+  );
+  const setVolume = useCallback(
+    (key: VolumeKey, value: number) => change({ ...current.current, [key]: value }),
+    [change],
   );
 
   useEffect(() => {
@@ -89,5 +102,5 @@ export function useGameAudio() {
     };
   }, [engine, toggle, follow]);
 
-  return { settings, toggle, sound };
+  return { settings, toggle, setVolume, sound };
 }

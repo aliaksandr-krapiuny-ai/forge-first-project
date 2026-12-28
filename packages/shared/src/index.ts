@@ -172,3 +172,36 @@ export function fieldErrorsOf(error: z.ZodError): FieldErrors {
   }
   return fields;
 }
+
+export type HolidayId = 'christmas' | 'valentine' | 'defender';
+
+/** What the service says when a Run begins: its id, and the Best Score to beat. */
+export interface RunStart {
+  runId: string;
+  best: number;
+}
+
+/** A finished Run, as handed in. */
+export interface RunSubmission {
+  runId: string;
+  player: string;
+  holiday: HolidayId;
+  score: number;
+  level: number;
+}
+
+/** A saved Run in the list of results. */
+export type RunResult = Pick<RunSubmission, 'player' | 'holiday' | 'level' | 'score'>;
+
+/** A final answer about a submission; `best` is the Best Score after it. */
+export type SaveOutcome = { status: 'saved'; best: number } | { status: 'rejected' | 'lost' };
+
+/** The single interface for saving Runs. */
+export interface RunService {
+  start: (player: string, holiday: HolidayId) => RunStart;
+  /** A rejected promise means: not answered, try again. */
+  submit: (run: RunSubmission) => Promise<SaveOutcome>;
+  best: (player: string, holiday: HolidayId) => number;
+  /** The best five of a Player, best first. */
+  results: (player: string) => RunResult[];
+}

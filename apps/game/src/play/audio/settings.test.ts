@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AUDIO_KEY, loadSettings, saveSettings } from './settings.ts';
 
-const defaults = { muted: false, effects: true, music: true };
+const volumes = { musicVolume: 70, effectsVolume: 70 };
+const defaults = { muted: false, effects: true, music: true, ...volumes };
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -11,12 +12,18 @@ afterEach(() => {
 describe('audio settings', () => {
   it('are all on by default and kept for the tab', () => {
     expect(loadSettings()).toEqual(defaults);
-    saveSettings({ muted: true, effects: false, music: true });
+    saveSettings({ muted: true, effects: false, music: true, musicVolume: 0, effectsVolume: 100 });
     expect(window.sessionStorage.getItem(AUDIO_KEY)).not.toBeNull();
-    expect(loadSettings()).toEqual({ muted: true, effects: false, music: true });
+    expect(loadSettings()).toEqual({
+      muted: true,
+      effects: false,
+      music: true,
+      musicVolume: 0,
+      effectsVolume: 100,
+    });
   });
 
-  it.each(['broken', 'null', '7', '{"muted":"yes","effects":0}'])(
+  it.each(['broken', 'null', '7', '{"muted":"yes","effects":0,"musicVolume":101,"effectsVolume":"5"}'])(
     'fall back to the defaults on "%s"',
     (value) => {
       window.sessionStorage.setItem(AUDIO_KEY, value);

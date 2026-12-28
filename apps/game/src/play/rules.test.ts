@@ -2,6 +2,7 @@ import { gameData } from '@holiday-invaders/game-data';
 import { describe, expect, it } from 'vitest';
 import { heroShown } from './render.ts';
 import {
+  quit,
   BANNER_SECONDS,
   BONUS_Y,
   BOSS_HALF_W,
@@ -946,5 +947,16 @@ describe('Boss Level', () => {
     step(game, idle);
     expect(game.enemyShots).toEqual([]);
     expect(game.shields).toEqual([]);
+  });
+});
+
+describe('quit', () => {
+  it('ends the Run once, and nothing moves after it', () => {
+    const game = createRun(() => 0.5);
+    game.score = 40;
+    expect(quit(game)).toEqual([{ type: 'runEnded', cause: 'quit', score: 40 }]);
+    expect(game.cause).toBe('quit');
+    expect(quit(game)).toEqual([]);
+    expect(step(game, { left: true, right: false, fire: true })).toEqual([]);
   });
 });

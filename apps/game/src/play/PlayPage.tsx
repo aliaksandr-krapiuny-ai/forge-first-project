@@ -1,11 +1,19 @@
 /** The game page, open without a session: nickname, temporary menu, Run. */
-import { type FormEvent, type KeyboardEvent, useEffect, useState } from 'react';
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Field, FormScreen } from '../pages/parts.tsx';
 import { strings } from '../strings.ts';
 import { AudioSwitches } from './AudioControls.tsx';
+import { ResultsTable } from './Panels.tsx';
 import { cleanName, loadName, saveName } from './results.ts';
 import { clampLevel, LAST_LEVEL } from './rules.ts';
 import { RunScreen } from './RunScreen.tsx';
+import { saveQueue } from './saves.ts';
 import { skins } from './skins/index.ts';
 import { useGameAudio } from './useGameAudio.ts';
 import './play.css';
@@ -26,7 +34,10 @@ export function PlayPage() {
   // As typed, so that the field can be empty while a number is being entered.
   const [level, setLevel] = useState('1');
   const [skin, setSkin] = useState(skins[0]!);
-  const { settings, toggle, sound } = useGameAudio();
+  const { settings, toggle, setVolume, sound } = useGameAudio();
+  const [queue] = useState(saveQueue);
+  // A save that lands while the menu is shown adds its result.
+  useSyncExternalStore(queue.subscribe, queue.version);
   const switches = <AudioSwitches settings={settings} toggle={toggle} />;
 
   // The menus play the tune of the chosen holiday; a Run looks after its own.
@@ -37,12 +48,14 @@ export function PlayPage() {
   if (screen === 'run') {
     return (
       <RunScreen
+        player={name}
         skin={skin}
         startLevel={clampLevel(level)}
         onMenu={() => setScreen('menu')}
         sound={sound}
         settings={settings}
         toggle={toggle}
+        setVolume={setVolume}
       />
     );
   }
@@ -83,8 +96,18 @@ export function PlayPage() {
     setLevel(String(clampLevel(level)));
     setScreen('run');
   };
+  const results = queue.service.results(name);
   return (
-    <FormScreen key="menu">
+    <FormScreen
+      key="menu"
+      aside={
+        results.length > 0 ? (
+          <div className="panel play-results-panel">
+            <ResultsTable results={results} />
+          </div>
+        ) : null
+      }
+    >
       <form noValidate onSubmit={start} onKeyDown={cancelRepeats}>
         <div className="play-player">
           <strong>{name}</strong>

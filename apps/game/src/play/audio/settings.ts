@@ -1,4 +1,4 @@
-/** The audio switches, kept while the browser tab stays open (epic-ADR7). */
+/** The audio switches and volumes, kept while the browser tab stays open (epic-ADR7). */
 export const AUDIO_KEY = 'holiday-invaders:audio';
 
 export interface AudioSettings {
@@ -6,9 +6,20 @@ export interface AudioSettings {
   muted: boolean;
   effects: boolean;
   music: boolean;
+  /** 0–100. */
+  musicVolume: number;
+  effectsVolume: number;
 }
 
-/** All on until the Player turns something off. */
+export type AudioSwitch = 'muted' | 'effects' | 'music';
+export type VolumeKey = 'musicVolume' | 'effectsVolume';
+
+export const DEFAULT_VOLUME = 70;
+
+const volume = (value: unknown) =>
+  typeof value === 'number' && value >= 0 && value <= 100 ? value : DEFAULT_VOLUME;
+
+/** All on, at the default volume, until the Player changes something. */
 export function loadSettings(): AudioSettings {
   type Saved = Partial<Record<keyof AudioSettings, unknown>> | null;
   let saved: Saved = null;
@@ -21,6 +32,8 @@ export function loadSettings(): AudioSettings {
     muted: saved?.muted === true,
     effects: saved?.effects !== false,
     music: saved?.music !== false,
+    musicVolume: volume(saved?.musicVolume),
+    effectsVolume: volume(saved?.effectsVolume),
   };
 }
 

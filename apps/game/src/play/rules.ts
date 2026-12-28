@@ -112,7 +112,7 @@ export interface Block {
   y: number;
 }
 
-export type EndCause = 'lives' | 'invaded' | 'completed';
+export type EndCause = 'lives' | 'invaded' | 'completed' | 'quit';
 
 export type GameEvent =
   | { type: 'fire' }
@@ -678,6 +678,13 @@ function finishLevel(game: Game, events: GameEvent[]) {
     events.push({ type: 'timeUp', level: game.level });
     nextLevel(game, events, { kind: 'timeUp' });
   }
+}
+
+/** The Player ends the Run. A Run that is over already stays as it ended. */
+export function quit(game: Game): GameEvent[] {
+  const events: GameEvent[] = [];
+  if (!game.cause) end(game, 'quit', events);
+  return events;
 }
 
 /** One step of `STEP` seconds. */

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { strings } from '../strings.ts';
 import { fakeAudio } from './audio/fakeAudio.ts';
@@ -6,6 +6,8 @@ import { AUDIO_KEY, loadSettings } from './audio/settings.ts';
 import { christmasTune, defenderTune, valentineTune } from './audio/sounds.ts';
 import { PlayPage } from './PlayPage.tsx';
 import { cleanName, PLAYER_KEY } from './results.ts';
+import { createTabRunService, resetSaves, RETRY_MS, RUNS_KEY } from './saves.ts';
+import { resetSeen, SEEN_KEY } from './seen.ts';
 import { BANNER_SECONDS, HERO_Y, STEP, WIDTH } from './rules.ts';
 import { createTiming, planSteps } from './timing.ts';
 
@@ -34,6 +36,24 @@ function setViewport(width: number, height: number) {
   Object.assign(window, { innerWidth: width, innerHeight: height });
 }
 
+/** Closes "How to play", when the holiday still shows it. */
+function dismissHowTo() {
+  const start = screen.queryByRole('button', { name: text.howTo.start });
+  if (start) fireEvent.click(start);
+}
+
+/** From the menu into a Run. */
+function begin(label: string = text.startChristmas) {
+  fireEvent.click(button(label));
+  dismissHowTo();
+}
+
+/** The countdown after a resume. */
+const countDown = () => play(3.05);
+
+/** Lets the answer to a submission arrive. */
+const settle = () => act(async () => {});
+
 /** Menu, then a Run past the first interstitial. */
 function startRun(level?: string) {
   window.sessionStorage.setItem(PLAYER_KEY, '{"name":"Ann"}');
@@ -41,11 +61,13 @@ function startRun(level?: string) {
   if (level !== undefined) {
     fireEvent.change(screen.getByLabelText(text.startLevel), { target: { value: level } });
   }
-  fireEvent.click(button(text.startChristmas));
+  begin();
   play(BANNER_SECONDS + 0.1);
 }
 
 beforeEach(() => {
+  resetSaves();
+  resetSeen();
   frames = [];
   now = 0;
   setViewport(1280, 720);
@@ -58,6 +80,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   window.sessionStorage.clear();
@@ -116,7 +139,7 @@ describe('entry', () => {
     render(<PlayPage />);
     fireEvent.change(screen.getByLabelText(text.nickname), { target: { value: 'Ann' } });
     fireEvent.click(button(strings.continue));
-    fireEvent.click(button(text.startChristmas));
+    begin();
     expect(screen.getByLabelText(text.gameArea)).toBeTruthy();
   });
 });
@@ -152,7 +175,7 @@ describe('a Run', () => {
   it('shows the interstitial first, with the rules frozen', () => {
     window.sessionStorage.setItem(PLAYER_KEY, '{"name":"Ann"}');
     render(<PlayPage />);
-    fireEvent.click(button(text.startChristmas));
+    begin();
     key('ArrowLeft');
     play(1);
     expect(screen.getByText(text.levelTitle(1))).toBeTruthy();
@@ -199,7 +222,7 @@ describe('bonus and Boss Levels', () => {
     window.sessionStorage.setItem(PLAYER_KEY, '{"name":"Ann"}');
     render(<PlayPage />);
     fireEvent.change(screen.getByLabelText(text.startLevel), { target: { value: '5' } });
-    fireEvent.click(button(text.startChristmas));
+    begin();
     play(0.1);
     expect(screen.getByText(text.bonusHint)).toBeTruthy();
     expect(screen.queryByText(text.timeUp)).toBeNull();
@@ -265,7 +288,8 @@ describe('bonus and Boss Levels', () => {
     window.__holidayInvaders!.defeatBoss();
     play(0.1);
     expect(screen.getByRole('dialog', { name: text.moreLevels })).toBeTruthy();
-    expect(screen.getByText('6,000')).toBeTruthy();
+    // The Run Score, and the result in the table.
+    expect(within(screen.getByRole('dialog')).getAllByText('6,000')[0]).toBeTruthy();
     expect(bar()).toBeNull();
     expect(screen.queryByText(text.shouts.christmas)).toBeNull();
     fireEvent.click(button(strings.retry));
@@ -291,6 +315,7 @@ describe('Power-ups and Bonus Target', () => {
     key('KeyP');
     play(3);
     key('KeyP');
+    countDown();
     expect(chip('Rapid fire 7 s')).toBeTruthy();
     play(7);
     expect(document.querySelector('.play-chip')).toBeNull();
@@ -388,7 +413,7 @@ describe('keys and timing', () => {
     window.history.replaceState(null, '', '/play?timing=1');
     window.sessionStorage.setItem(PLAYER_KEY, '{"name":"Ann"}');
     render(<PlayPage />);
-    fireEvent.click(button(text.startChristmas));
+    begin();
     key('ArrowLeft');
     play(BANNER_SECONDS + 0.1);
     key('ArrowRight');
@@ -428,6 +453,7 @@ describe('pause', () => {
     expect(state()).toEqual(before);
     key(code);
     expect(paused()).toBeNull();
+    countDown();
     // The held arrow was released by the pause.
     play(0.1);
     expect(state().heroX).toBe(before.heroX);
@@ -579,7 +605,7 @@ describe('holidays', () => {
   ])('plays %s by the same rules', (name, start) => {
     menu();
     fireEvent.click(radio(name));
-    fireEvent.click(button(start));
+    begin(start);
     play(BANNER_SECONDS + 0.1);
     expect(screen.getByText(name)).toBeTruthy();
     expect(state()).toMatchObject({ level: 1, lives: 3, score: 0 });
@@ -662,7 +688,7 @@ describe('sound', () => {
     expect(button(text.audio.muted)).toBeTruthy();
     page.unmount();
     render(<PlayPage />);
-    expect(loadSettings()).toEqual({ muted: true, effects: false, music: false });
+    expect(loadSettings()).toMatchObject({ muted: true, effects: false, music: false });
     expect(button(text.audio.muted)).toBeTruthy();
     expect(button(text.audio.effectsOff)).toBeTruthy();
     expect(button(text.audio.musicOff)).toBeTruthy();
@@ -677,14 +703,14 @@ describe('sound', () => {
     heard.length = 0;
     fireEvent.click(screen.getByRole('radio', { name: text.defender }));
     expect(heard).toContain(first(defenderTune));
-    fireEvent.click(button(text.startDefender));
+    begin(text.startDefender);
     play(0.1);
     expect(music()).toBe(true);
     // Paused and resumed in the Run, the tune starts again: still the holiday's own.
     key('KeyP');
     heard.length = 0;
     key('KeyP');
-    play(0.1);
+    countDown();
     expect(heard).toContain(first(defenderTune));
     expect(heard).not.toContain(first(christmasTune));
   });
@@ -734,14 +760,14 @@ describe('sound', () => {
     play(0.1);
     expect(music()).toBe(false);
     key('KeyP');
-    play(0.1);
+    countDown();
     expect(music()).toBe(true);
     hide(true);
     expect(music()).toBe(false);
     hide(false);
     expect(music()).toBe(false);
     fireEvent.click(button(text.resume));
-    play(0.1);
+    countDown();
     expect(music()).toBe(true);
   });
 
@@ -821,5 +847,381 @@ describe('sound', () => {
     page.unmount();
     expect(vi.getTimerCount()).toBe(0);
     expect(fake.context.close).toHaveBeenCalled();
+  });
+});
+
+/** A Run at Level 1 with "How to play" still open. */
+function openRun() {
+  window.sessionStorage.setItem(PLAYER_KEY, '{"name":"Ann"}');
+  render(<PlayPage />);
+  fireEvent.click(button(text.startChristmas));
+}
+const howTo = () => screen.queryByRole('dialog', { name: text.howTo.title });
+const confirmPanel = () => screen.queryByRole('dialog', { name: text.quitQuestion });
+const digit = () => document.querySelector('.play-countdown')?.textContent;
+const endPanel = () => within(screen.getByRole('dialog'));
+const announced = () => document.querySelector('.play-announce')!.textContent;
+/** Ends the Run by Game Over, after `bonuses` hits of the Bonus Target. */
+async function finish(bonuses = 0) {
+  for (let i = 0; i < bonuses; i++) {
+    window.__holidayInvaders!.placeBonus();
+    play(0.1);
+  }
+  window.__holidayInvaders!.gameOver();
+  play(0.1);
+  await settle();
+}
+/** `true` when leaving the page would warn first. */
+const warns = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+
+describe('How to play', () => {
+  it('comes before the first Run of a holiday, holds the Run and lists the keys', () => {
+    openRun();
+    const panel = within(howTo()!);
+    for (const line of [...text.howTo.controls, ...text.howTo.powerUps('Snow Comet', 5)]) {
+      expect(panel.getByText(line)).toBeTruthy();
+    }
+    expect(document.activeElement).toBe(button(text.howTo.start));
+    play(5);
+    expect(state().banner).toBe(BANNER_SECONDS);
+    expect(screen.queryByText(text.levelTitle(1))).toBeNull();
+    fireEvent.click(button(text.howTo.start));
+    play(0.1);
+    expect(screen.getByText(text.levelTitle(1))).toBeTruthy();
+    expect(state().banner).toBeLessThan(BANNER_SECONDS);
+  });
+
+  it.each(['Enter', 'Space', 'Escape'])('is dismissed by %s, not by a held key', (code) => {
+    openRun();
+    key(code, true);
+    expect(howTo()).not.toBeNull();
+    key(code);
+    expect(howTo()).toBeNull();
+    expect(paused()).toBeNull();
+  });
+
+  it('is shown once for each holiday, and also with storage blocked', () => {
+    openRun();
+    dismissHowTo();
+    expect(window.sessionStorage.getItem(SEEN_KEY)).toBe('["christmas"]');
+    cleanup();
+    openRun();
+    expect(howTo()).toBeNull();
+    cleanup();
+    window.sessionStorage.setItem(PLAYER_KEY, '{"name":"Ann"}');
+    render(<PlayPage />);
+    fireEvent.click(screen.getByRole('radio', { name: text.valentine }));
+    fireEvent.click(button(text.startValentine));
+    expect(howTo()).not.toBeNull();
+    cleanup();
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'QuotaExceededError');
+    });
+    window.sessionStorage.removeItem(SEEN_KEY);
+    for (const shown of [true, false]) {
+      render(<PlayPage />);
+      fireEvent.click(screen.getByRole('radio', { name: text.defender }));
+      fireEvent.click(button(text.startDefender));
+      expect(howTo() !== null).toBe(shown);
+      dismissHowTo();
+      cleanup();
+    }
+  });
+
+  it('keeps the tune silent until it is dismissed', () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const fake = fakeAudio();
+    vi.stubGlobal('AudioContext', function AudioContext() {
+      return fake.make();
+    });
+    openRun();
+    fireEvent.pointerUp(document.body);
+    play(0.1);
+    expect(vi.getTimerCount()).toBe(0);
+    fireEvent.click(button(text.howTo.start));
+    play(0.1);
+    expect(vi.getTimerCount()).toBe(1);
+  });
+});
+
+describe('countdown', () => {
+  it('counts 3, 2, 1 after a resume, with everything frozen', () => {
+    startRun();
+    key('KeyP');
+    const before = state();
+    key('KeyP');
+    expect(digit()).toBe('3');
+    play(1.05);
+    expect(digit()).toBe('2');
+    play(1);
+    expect(digit()).toBe('1');
+    expect(state()).toEqual(before);
+    play(1);
+    expect(digit()).toBeUndefined();
+  });
+
+  it('ignores a tapped key, and takes one still held at its end', () => {
+    startRun();
+    key('KeyP');
+    key('KeyP');
+    key('ArrowLeft');
+    release('ArrowLeft');
+    key('Space');
+    release('Space');
+    countDown();
+    expect(state()).toMatchObject({ heroX: WIDTH / 2, shots: 0 });
+    key('KeyP');
+    key('KeyP');
+    key('ArrowRight');
+    countDown();
+    expect(state().heroX).toBeGreaterThan(WIDTH / 2);
+  });
+
+  it.each([
+    ['KeyP', () => key('KeyP'), text.resumeHint],
+    ['Escape', () => key('Escape'), text.resumeHint],
+    ['a tab switch', () => act(() => void window.dispatchEvent(new Event('blur'))), text.awayHint],
+  ])('is paused again by %s', (_, stop, hint) => {
+    startRun();
+    key('KeyP');
+    key('KeyP');
+    play(1.5);
+    stop();
+    expect(screen.getByText(hint)).toBeTruthy();
+    play(5);
+    expect(paused()).not.toBeNull();
+    key('KeyP');
+    expect(digit()).toBe('3');
+  });
+});
+
+describe('volume', () => {
+  it('has two sliders that keep their value for the tab', () => {
+    startRun();
+    key('KeyP');
+    const music = screen.getByRole('slider', { name: text.audio.music });
+    const effects = screen.getByRole('slider', { name: text.audio.soundEffects });
+    expect([music, effects].map((s) => (s as HTMLInputElement).value)).toEqual(['70', '70']);
+    expect(music.getAttribute('step')).toBe('5');
+    fireEvent.change(music, { target: { value: '40' } });
+    expect(screen.getByText('40%')).toBeTruthy();
+    expect(loadSettings()).toMatchObject({ musicVolume: 40, effectsVolume: 70 });
+    // Arrows are left to the slider, and the mouse may drag it.
+    expect(fireEvent.keyDown(music, { code: 'ArrowRight' })).toBe(true);
+    expect(fireEvent.mouseDown(music)).toBe(true);
+    fireEvent.keyDown(music, { code: 'KeyM' });
+    expect(loadSettings().muted).toBe(true);
+    fireEvent.keyDown(music, { code: 'KeyP' });
+    expect(digit()).toBe('3');
+  });
+});
+
+describe('Quit', () => {
+  const ask = () => {
+    key('KeyP');
+    fireEvent.click(button(text.quit));
+  };
+
+  it('asks first, and Cancel or Esc returns to the Pause overlay', () => {
+    startRun();
+    ask();
+    expect(paused()).toBeNull();
+    expect(document.activeElement).toBe(button(text.cancel));
+    // A held key cannot press a button, and P does nothing here.
+    expect(fireEvent.keyDown(button(text.quit), { code: 'Enter', repeat: true })).toBe(false);
+    key('KeyP');
+    expect(confirmPanel()).not.toBeNull();
+    key('Escape');
+    expect(paused()).not.toBeNull();
+    expect(document.activeElement).toBe(button(text.quit));
+    fireEvent.click(button(text.quit));
+    fireEvent.click(button(text.cancel));
+    expect(paused()).not.toBeNull();
+    expect(state().cause).toBeUndefined();
+  });
+
+  it('ends the Run as "You quit" and submits it', async () => {
+    startRun();
+    window.__holidayInvaders!.placeBonus();
+    play(0.1);
+    ask();
+    fireEvent.click(button(text.quit));
+    await settle();
+    expect(endPanel().getByText(text.causes.quit)).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: text.gameOver })).toBeTruthy();
+    expect(endPanel().getByText(text.save.saved)).toBeTruthy();
+    expect(document.activeElement).toBe(button(strings.retry));
+    expect(createTabRunService().results('Ann')).toEqual([
+      { player: 'Ann', holiday: 'christmas', level: 1, score: 300 },
+    ]);
+  });
+});
+
+describe('end screen and saving', () => {
+  it('says "New Best!" only above the Best at the start of the Run, once saved', async () => {
+    startRun();
+    window.__holidayInvaders!.placeBonus();
+    play(0.1);
+    window.__holidayInvaders!.gameOver();
+    play(0.1);
+    // Not answered yet.
+    expect(endPanel().getAllByText(text.save.saving)).toHaveLength(2);
+    expect(screen.queryByText(text.newBest)).toBeNull();
+    await settle();
+    expect(endPanel().getByText(text.newBest)).toBeTruthy();
+    expect(endPanel().getByText(text.levelReached)).toBeTruthy();
+    expect(announced()).toContain(`${text.gameOver}. ${text.causes.lives}. Run Score 300.`);
+    expect(announced()).toContain(`${text.save.saved} ${text.newBest}`);
+    // An equal Score.
+    fireEvent.click(button(strings.retry));
+    await finish(1);
+    expect(endPanel().queryByText(text.newBest)).toBeNull();
+    expect(endPanel().getByRole('table', { name: text.results }).textContent).toContain(
+      'Christmas1300',
+    );
+  });
+
+  it('has no flag for a Score of 0', async () => {
+    startRun();
+    await finish();
+    expect(endPanel().getByText(text.save.saved)).toBeTruthy();
+    expect(screen.queryByText(text.newBest)).toBeNull();
+  });
+
+  it('retries a failed save, warns before leaving and goes on after Menu', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    startRun();
+    expect(warns()).toBe(false);
+    online.mockReturnValue(false);
+    await finish(1);
+    expect(endPanel().getByText(text.save.retrying)).toBeTruthy();
+    expect(endPanel().getByText(text.save.saving)).toBeTruthy();
+    expect(warns()).toBe(true);
+    expect(window.sessionStorage.getItem(RUNS_KEY)).toBeNull();
+    fireEvent.click(button(text.menu));
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(warns()).toBe(true);
+    online.mockReturnValue(true);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(RETRY_MS)));
+    expect(warns()).toBe(false);
+    expect(screen.getByRole('table', { name: text.results })).toBeTruthy();
+  });
+
+  it('saves at once when the browser is online again, and shows "Offline" meanwhile', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    startRun();
+    expect(screen.queryByText(text.offline)).toBeNull();
+    online.mockReturnValue(false);
+    act(() => void window.dispatchEvent(new Event('offline')));
+    expect(screen.getByText(text.offline)).toBeTruthy();
+    await finish(1);
+    online.mockReturnValue(true);
+    act(() => void window.dispatchEvent(new Event('online')));
+    await settle();
+    expect(screen.queryByText(text.offline)).toBeNull();
+    expect(endPanel().getByText(text.newBest)).toBeTruthy();
+    expect(warns()).toBe(false);
+  });
+
+  it.each([
+    ['rejected', text.save.rejected],
+    ['lost', `${text.save.lost}. ${text.save.expired}`],
+  ] as const)('keeps the previous Best when a Run is %s', async (status, line) => {
+    const service = createTabRunService();
+    const submit = vi.fn(() => Promise.resolve({ status }));
+    resetSaves({ ...service, best: () => 9000, submit });
+    startRun();
+    await finish(1);
+    expect(endPanel().getByText(line)).toBeTruthy();
+    expect(endPanel().getByText('9,000')).toBeTruthy();
+    expect(screen.queryByText(text.newBest)).toBeNull();
+    expect(warns()).toBe(false);
+    act(() => void window.dispatchEvent(new Event('online')));
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it('submits nothing for a Run left mid-play', () => {
+    const service = createTabRunService();
+    const submit = vi.fn(service.submit);
+    resetSaves({ ...service, submit });
+    startRun();
+    cleanup();
+    expect(submit).not.toHaveBeenCalled();
+    render(<PlayPage />);
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+});
+
+describe('Lives', () => {
+  it('is emphasised on each Life lost', () => {
+    startRun();
+    const lives = () => document.querySelector('.play-hud strong')!;
+    expect(lives().className).toBe('');
+    window.__holidayInvaders!.gameOver();
+    play(0.1);
+    expect(lives().className).toBe('play-life-lost');
+    fireEvent.click(button(strings.retry));
+    play(0.1);
+    expect(lives().className).toBe('');
+  });
+});
+
+describe('dialogs and focus', () => {
+  const leaveTab = () => act(() => void window.dispatchEvent(new Event('blur')));
+  const ask = () => {
+    key('KeyP');
+    fireEvent.click(button(text.quit));
+  };
+
+  it('keeps "How to play" and the Quit question open when the tab loses the focus', () => {
+    openRun();
+    leaveTab();
+    expect(howTo()).not.toBeNull();
+    expect(paused()).toBeNull();
+    fireEvent.click(button(text.howTo.start));
+    ask();
+    leaveTab();
+    expect(confirmPanel()).not.toBeNull();
+    expect(paused()).toBeNull();
+  });
+
+  it.each([
+    ['How to play', () => openRun(), () => text.howTo.start],
+    [
+      'the Quit question',
+      () => {
+        startRun();
+        ask();
+      },
+      () => text.cancel,
+    ],
+    [
+      'the end panel',
+      () => {
+        startRun();
+        window.__holidayInvaders!.gameOver();
+        play(0.1);
+      },
+      () => strings.retry,
+    ],
+  ])('gives the focus back on %s after a small window', (_, open, label) => {
+    open();
+    button(label()).blur();
+    setViewport(1279, 720);
+    play(0.1);
+    setViewport(1280, 720);
+    play(0.1);
+    expect(document.activeElement).toBe(button(label()));
+  });
+
+  it('puts the focus on Resume in the next pause after Cancel', () => {
+    startRun();
+    ask();
+    fireEvent.click(button(text.cancel));
+    key('KeyP');
+    countDown();
+    key('KeyP');
+    expect(document.activeElement).toBe(button(text.resume));
   });
 });

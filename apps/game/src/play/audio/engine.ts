@@ -1,7 +1,8 @@
 /** Plays the cues and loops the tunes with the Web Audio API, on two channels. */
-import type { AudioSettings } from './settings.ts';
+import { type AudioSettings, DEFAULT_VOLUME } from './settings.ts';
 import { type Cue, type Part, pitch, type Track } from './sounds.ts';
 
+/** The channel gains at the default volume. */
 const EFFECTS_VOLUME = 0.8;
 const MUSIC_VOLUME = 0.6;
 /** Notes are scheduled this far ahead, so that a busy frame does not break the beat. */
@@ -119,8 +120,9 @@ export function createEngine(
   function reconcile() {
     if (live) {
       // A gain of 0 silences the notes already scheduled.
-      live.effects.gain.value = effectsOn() ? EFFECTS_VOLUME : 0;
-      live.music.gain.value = musicOn() ? MUSIC_VOLUME : 0;
+      const { effectsVolume, musicVolume } = settings;
+      live.effects.gain.value = effectsOn() ? (EFFECTS_VOLUME * effectsVolume) / DEFAULT_VOLUME : 0;
+      live.music.gain.value = musicOn() ? (MUSIC_VOLUME * musicVolume) / DEFAULT_VOLUME : 0;
     }
     const track = live && musicOn() ? wanted : null;
     if (playing?.track === track) return;
@@ -162,6 +164,8 @@ export function createEngine(
       const spoken = new SpeechSynthesisUtterance(words);
       spoken.lang = 'en-US';
       spoken.pitch = voicePitch;
+      // Speech goes no louder than 1, which is its loudness at the default.
+      spoken.volume = Math.min(1, settings.effectsVolume / DEFAULT_VOLUME);
       hush();
       window.speechSynthesis.speak(spoken);
     },

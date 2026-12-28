@@ -2,6 +2,7 @@
  * Lets the end-to-end test read a Run and bring it to a Level clear or Game Over. Installed only in
  * development and test builds: the caller checks, so that a production bundle drops this file.
  */
+import { saveQueue } from './saves.ts';
 import { BONUS_Y, type Game, HERO_Y, type PowerKind, STEP } from './rules.ts';
 
 export interface TestHook {
@@ -31,12 +32,24 @@ export interface TestHook {
   placeDrop: (kind: PowerKind) => void;
   /** A Bonus Target above the Hero, with a shot just under it that hits it on the next step. */
   placeBonus: () => void;
+  /** Submissions fail while true. */
+  failSaves: (fail: boolean) => void;
 }
 
 declare global {
   interface Window {
     __holidayInvaders?: TestHook;
   }
+}
+
+/** The real `submit` of a service whose submissions were made to fail. */
+const real = new WeakMap<object, ReturnType<typeof saveQueue>['service']['submit']>();
+
+function failSaves(fail: boolean) {
+  const { service } = saveQueue();
+  const submit = real.get(service) ?? service.submit;
+  real.set(service, submit);
+  service.submit = fail ? () => Promise.reject(new Error('made to fail')) : submit;
 }
 
 export function installTestHook(current: () => Game): () => void {
@@ -76,6 +89,7 @@ export function installTestHook(current: () => Game): () => void {
     },
     hitBoss,
     defeatBoss,
+    failSaves,
     expireBonus() {
       const game = current();
       game.banner = 0;
