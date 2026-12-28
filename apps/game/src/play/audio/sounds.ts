@@ -66,7 +66,10 @@ export type CueName =
   | 'lifeLost'
   | 'levelCleared'
   | 'levelStarted'
-  | 'runEnded';
+  | 'runEnded'
+  | 'bonus'
+  | 'pickup'
+  | 'strong';
 
 const tone = (
   wave: OscillatorType,
@@ -94,9 +97,12 @@ export const cues: Record<CueName, Cue> = {
   levelStarted: run('triangle', [79, 84], 0.09, 0.48),
   // Waits for the burst of the lost Life that comes in the same step.
   runEnded: run('triangle', [67, 63, 60, 55], 0.22, 0.45),
+  bonus: run('sine', [84, 91, 88, 96], 0.07),
+  pickup: run('triangle', [72, 76, 79, 84], 0.06),
+  strong: run('sawtooth', [60, 67, 72, 79, 84], 0.07),
 };
 
-const cueNames: Record<GameEvent['type'], CueName> = {
+const cueNames: Record<GameEvent['type'], CueName | null> = {
   fire: 'fire',
   enemyHit: 'hit',
   enemyDestroyed: 'destroyed',
@@ -104,9 +110,16 @@ const cueNames: Record<GameEvent['type'], CueName> = {
   levelCleared: 'levelCleared',
   levelStarted: 'levelStarted',
   runEnded: 'runEnded',
+  bonusHit: 'bonus',
+  pickup: 'pickup',
+  // A collected Life sounds as a pickup; an earned one is only seen.
+  life: null,
 };
 
 /** Which cue an event of the rules sounds, or null for none. */
-export const cueOf = (event: GameEvent): CueName | null =>
+export const cueOf = (event: GameEvent): CueName | null => {
   // A completed Run is not lost: its last Level clear is what sounds.
-  event.type === 'runEnded' && event.cause === 'completed' ? null : cueNames[event.type];
+  if (event.type === 'runEnded' && event.cause === 'completed') return null;
+  if (event.type === 'pickup' && event.kind === 'strong') return 'strong';
+  return cueNames[event.type];
+};

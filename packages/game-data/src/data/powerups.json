@@ -1,0 +1,21 @@
+{
+  "dropChance": 0.05,
+  "fallSpeed": 130,
+  "dropKinds": ["rapid", "spread", "shield", "life"],
+  "seconds": { "rapid": 8, "spread": 8, "shield": 8 },
+  "rapid": { "fireSeconds": 0.12, "maxShots": 5 },
+  "spread": { "drift": 110 },
+  "strong": {
+    "seconds": 7,
+    "first": { "min": 15, "max": 30 },
+    "every": { "min": 25, "max": 40 },
+    "width": 60,
+    "fireSeconds": 0.4,
+    "maxShots": 3
+  },
+  "bonusTarget": {
+    "first": { "min": 8, "max": 18 },
+    "every": { "min": 15, "max": 25 },
+    "speed": 130
+  }
+}

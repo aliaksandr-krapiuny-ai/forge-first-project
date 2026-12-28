@@ -35,6 +35,44 @@ const scoringSchema = z.strictObject({
   /** Points of a normal enemy by formation row, top row first. */
   rowPoints: z.array(z.number().int().positive()).length(FORMATION_ROWS),
   levelClearBonus: z.number().int().nonnegative(),
+  /** Points for a Bonus Target. */
+  bonusTarget: z.number().int().positive(),
+  /** An extra Life each time the Score crosses a multiple of this. */
+  extraLifeEvery: z.number().int().positive(),
+  maxLives: z.number().int().positive(),
+});
+
+const count = z.number().int().positive();
+
+/** A wait in seconds, picked at random between the two. */
+const waitSchema = z
+  .strictObject({ min: positive, max: positive })
+  .refine((wait) => wait.min <= wait.max, 'min is above max');
+
+const powerUpsSchema = z.strictObject({
+  /** Chance that a destroyed enemy drops a Power-up. */
+  dropChance: z.number().min(0).max(1),
+  /** Speed of a falling Power-up, units per second. */
+  fallSpeed: positive,
+  /** What an enemy can drop, each as likely as the others. */
+  dropKinds: z.array(z.enum(['rapid', 'spread', 'shield', 'life'])).min(1),
+  /** How long each timed Power-up lasts. */
+  seconds: z.strictObject({ rapid: positive, spread: positive, shield: positive }),
+  /** Rapid fire: the pause between shots and how many may be in flight. */
+  rapid: z.strictObject({ fireSeconds: positive, maxShots: count }),
+  /** Spread shot: sideways speed of the two outer shots. */
+  spread: z.strictObject({ drift: positive }),
+  /** The strong weapon. */
+  strong: z.strictObject({
+    seconds: positive,
+    /** When its first drop comes, and the next ones. */
+    first: waitSchema,
+    every: waitSchema,
+    width: positive,
+    fireSeconds: positive,
+    maxShots: count,
+  }),
+  bonusTarget: z.strictObject({ first: waitSchema, every: waitSchema, speed: positive }),
 });
 
 const levelSchema = z.strictObject({
@@ -58,6 +96,7 @@ export const gameDataSchema = z
     shieldLayouts: z.array(shieldLayoutSchema).min(1),
     enemyTypes: z.array(enemyTypeSchema).min(1),
     scoring: scoringSchema,
+    powerUps: powerUpsSchema,
     levels: z.array(levelSchema).length(LEVEL_COUNT),
   })
   .superRefine((data, context) => {

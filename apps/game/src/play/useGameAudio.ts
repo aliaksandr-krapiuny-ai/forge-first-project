@@ -20,6 +20,10 @@ const typing = (target: EventTarget | null) =>
 
 export interface Sound {
   play: (cue: Cue) => void;
+  /** Speaks a holiday shout. */
+  say: (words: string, voicePitch: number) => void;
+  /** Cuts the shout off. */
+  hush: () => void;
   /** The tune of what is on the screen, or null for silence. Safe to call every frame. */
   music: (track: Track | null) => void;
 }
@@ -33,12 +37,15 @@ export function useGameAudio() {
   /** Passes the wanted tune on, unless the tab or the window hides the game. */
   const follow = useCallback(() => {
     const seen = !document.hidden && isDeviceSupported(window);
+    if (!seen) engine.hush();
     engine.music(seen ? wanted.current : null);
   }, [engine]);
 
   // The same object for as long as the page: the frame loop holds on to it.
   const [sound] = useState<Sound>(() => ({
     play: engine.play,
+    say: engine.say,
+    hush: engine.hush,
     music(track) {
       wanted.current = track;
       follow();

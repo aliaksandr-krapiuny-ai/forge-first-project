@@ -128,6 +128,9 @@ export function createEngine(
     if (live && track) startMusic(live, track);
   }
 
+  /** A browser without speech stays with the sound effects. */
+  const hush = () => window.speechSynthesis?.cancel();
+
   function create(): Live | undefined {
     try {
       const context = makeContext();
@@ -153,6 +156,16 @@ export function createEngine(
       const to = live;
       if (to && effectsOn()) cue.forEach((p) => part(to, p));
     },
+    /** A spoken shout: an effect, so it follows the mute and the effects switch. */
+    say(words: string, voicePitch: number) {
+      if (!live || !effectsOn() || !window.speechSynthesis) return;
+      const spoken = new SpeechSynthesisUtterance(words);
+      spoken.lang = 'en-US';
+      spoken.pitch = voicePitch;
+      hush();
+      window.speechSynthesis.speak(spoken);
+    },
+    hush,
     /** The tune to loop now, or null for silence. Safe to call every frame. */
     music(track: Track | null) {
       wanted = track;
@@ -160,10 +173,12 @@ export function createEngine(
     },
     apply(next: AudioSettings) {
       settings = next;
+      if (!effectsOn()) hush();
       reconcile();
     },
     dispose() {
       stopMusic();
+      hush();
       live?.context.close().catch(() => {});
       live = undefined;
     },

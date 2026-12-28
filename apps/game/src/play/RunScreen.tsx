@@ -7,6 +7,7 @@ import { strings } from '../strings.ts';
 import { AudioStateButton } from './AudioControls.tsx';
 import type { AudioSettings } from './audio/settings.ts';
 import { cueOf } from './audio/sounds.ts';
+import { createFx } from './fx.ts';
 import { render } from './render.ts';
 import { createRun, type Game, HEIGHT, STEP, step, WIDTH } from './rules.ts';
 import type { Skin } from './skins/types.ts';
@@ -26,18 +27,27 @@ const BUTTON_KEYS = ['Space', 'Enter', 'NumpadEnter'];
 type Pause = 'asked' | 'away' | undefined;
 
 /** What the HTML shows of a Run; it is drawn again only when one of these changes. */
-const viewOf = ({ level, score, lives, banner, cause }: Game) => ({
+const viewOf = ({ level, score, lives, banner, cause, timers, shout }: Game) => ({
   level,
   score,
   lives,
   interstitial: banner > 0,
   cause,
+  // Whole seconds left, 0 when off; less a little, so that a rounding error adds no second.
+  rapid: Math.ceil(timers.rapid - 1e-6),
+  spread: Math.ceil(timers.spread - 1e-6),
+  shield: Math.ceil(timers.shield - 1e-6),
+  strong: Math.ceil(timers.strong - 1e-6),
+  shout: shout > 0,
 });
 type View = ReturnType<typeof viewOf>;
 const same = (a: View, b: View) =>
   (Object.keys(a) as (keyof View)[]).every((key) => a[key] === b[key]);
 
 const points = (value: number) => value.toLocaleString('en-US');
+
+/** The chips of the timed Power-ups, in the order they are shown. */
+const CHIPS = ['rapid', 'spread', 'shield', 'strong'] as const;
 
 interface Props {
   skin: Skin;
@@ -53,6 +63,9 @@ export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }:
   const primary = useRef<HTMLButtonElement>(null);
   const [first] = useState(() => createRun(Math.random, startLevel));
   const game = useRef(first);
+  const [fx] = useState(() =>
+    createFx(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false),
+  );
   const [view, setView] = useState(() => viewOf(first));
   const shown = useRef(view);
   const [pause, setPause] = useState<Pause>();
@@ -78,10 +91,15 @@ export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }:
     paused.current = next;
     setPause(next);
     // Now: a hidden tab draws no frame that would do it.
-    if (next) sound.music(null);
+    if (next) {
+      sound.music(null);
+      sound.hush();
+    }
   };
   const retry = () => {
     game.current = createRun(Math.random, startLevel);
+    fx.clear();
+    sound.hush();
     shown.current = viewOf(game.current);
     setView(shown.current);
     setPaused(undefined);
@@ -175,6 +193,15 @@ export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }:
           for (const event of step(game.current, input)) {
             const cue = cueOf(event);
             if (cue) sound.play(skin.sound.cues[cue]);
+            fx.add(event, skin);
+            // The moments on which the rules start the shout.
+            // The clear that completes the Run shows no shout, so none is spoken.
+            if (
+              (event.type === 'levelCleared' && !game.current.cause) ||
+              (event.type === 'pickup' && event.kind === 'strong')
+            ) {
+              sound.say(skin.shout, skin.voicePitch);
+            }
           }
           time += STEP;
         }
@@ -184,6 +211,8 @@ export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }:
         }
         if (game.current.cause) releaseKeys();
       }
+      // The show runs out after the Run ends too, and stands still in a pause.
+      if (!paused.current) fx.update(Math.min(0.1, elapsed));
       // The tune plays only while the Run does.
       sound.music(stopped() ? null : skin.sound.music);
 
@@ -193,7 +222,7 @@ export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }:
         // Now, so that the HUD changes in the same frame as the playfield.
         flushSync(() => setView(next));
       }
-      if (ctx) render(ctx, game.current, skin, time);
+      if (ctx) render(ctx, game.current, skin, time, fx);
       timing.frame(performance.now(), applied);
       frame = requestAnimationFrame(tick);
     };
@@ -206,15 +235,18 @@ export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }:
     return () => {
       cancelAnimationFrame(frame);
       removeHook?.();
+      sound.hush();
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', away);
       document.removeEventListener('visibilitychange', hidden);
     };
-  }, [skin, sound]);
+  }, [skin, sound, fx]);
 
   const { level, score, lives, interstitial, cause } = view;
   const text = strings.play;
+  const nameOf = (kind: (typeof CHIPS)[number]) =>
+    kind === 'strong' ? skin.strongName : text.powerUps[kind];
 
   return (
     // A click beside a button must not take the focus from it.
@@ -238,6 +270,23 @@ export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }:
             role="img"
             aria-label={text.gameArea}
           />
+          {!cause && (
+            <div className="play-chips">
+              {CHIPS.filter((kind) => view[kind] > 0).map((kind) => (
+                <span key={kind} className={`play-chip play-chip-${kind}`}>
+                  {text.chip(nameOf(kind), view[kind])}
+                </span>
+              ))}
+            </div>
+          )}
+          {view.shout && !cause && (
+            <div className="play-shout">
+              <p>{skin.shout}</p>
+              {view.strong > 0 && !interstitial && (
+                <p className="play-shout-hint">{text.strongHint(skin.strongName)}</p>
+              )}
+            </div>
+          )}
           <div aria-live="polite">
             {interstitial && !cause && (
               <div className="play-banner">

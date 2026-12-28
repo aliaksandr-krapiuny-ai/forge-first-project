@@ -94,6 +94,15 @@ export const strings = {
     causes: { lives: 'Out of Lives', invaded: 'The invaders landed' },
     runScore: 'Run Score',
     menu: 'Menu',
+    /** Power-up names, on their chips and as floating labels. */
+    powerUps: { rapid: 'Rapid fire', spread: 'Spread shot', shield: 'Shield' },
+    extraLife: '+1 Life',
+    livesFull: 'Lives full',
+    chip: (name: string, seconds: number) => `${name} ${seconds} s`,
+    /** What each holiday calls out, and its name for the strong weapon. */
+    shouts: { christmas: 'Ho-ho-ho!', valentine: 'Be mine!', defender: 'Hoorah!' },
+    strongNames: { christmas: 'Snow Comet', valentine: 'Giant Heart', defender: 'Mega Beam' },
+    strongHint: (name: string) => `${name}! Hold Space`,
   },
 } as const;
 

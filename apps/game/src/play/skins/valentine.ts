@@ -2,7 +2,7 @@
 import { strings } from '../../strings.ts';
 import { cues, valentineTune } from '../audio/sounds.ts';
 import { HEIGHT, WIDTH } from '../rules.ts';
-import { circle, type Ctx, heart, line, polygon, sky } from './shapes.ts';
+import { circle, type Ctx, heart, letter, line, polygon, powerLook, sky } from './shapes.ts';
 import type { Skin } from './types.ts';
 
 /** The `valentine-*` colours of the design. */
@@ -63,6 +63,11 @@ export const valentine: Skin = {
   name: strings.play.valentine,
   startLabel: strings.play.startValentine,
   sound: { music: valentineTune, cues },
+  shout: strings.play.shouts.valentine,
+  voicePitch: 1.5,
+  strongName: strings.play.strongNames.valentine,
+  spark: '#ff8fab',
+  bubble: 'rgba(255,194,209,0.35)',
 
   background(ctx, time) {
     sky(ctx, WIDTH, HEIGHT, colors.skyTop, colors.skyBottom);
@@ -119,10 +124,40 @@ export const valentine: Skin = {
     for (const block of blocks) ctx.fillRect(block.x, block.y, size, size);
   },
 
-  /** A heart. */
+  /** A heart; spread, a volley in which each shot trails two smaller hearts. */
   shot(ctx, s) {
+    if (s.spread) {
+      const vx = s.vx ?? 0;
+      heart(ctx, s.x, s.y - 2, 7, '#ff4d8d');
+      heart(ctx, s.x - vx * 0.025, s.y + 11, 4.5, '#ff8fab');
+      heart(ctx, s.x - vx * 0.045, s.y + 21, 3, '#ffc2d1');
+      return;
+    }
     heart(ctx, s.x, s.y, 7, colors.shot);
     circle(ctx, s.x - 3, s.y - 3, 1.5, '#fff');
+  },
+
+  /** A giant beating heart. */
+  strongShot(ctx, s, time) {
+    const size = 30 + Math.sin(time * 18) * 3;
+    heart(ctx, s.x, s.y + 34, 12, 'rgba(255,143,171,0.5)');
+    heart(ctx, s.x, s.y, size, '#ff2e63');
+    heart(ctx, s.x, s.y, size * 0.55, '#ffc2d1');
+  },
+
+  /** A love letter. */
+  bonus(ctx, x, y) {
+    ctx.fillStyle = '#fff5f7';
+    ctx.fillRect(x - 19, y - 12, 38, 24);
+    line(ctx, '#c9788f', 2, [x - 19, y - 12, x, y + 3, x + 19, y - 12]);
+    heart(ctx, x, y + 2, 6, '#e5254b');
+  },
+
+  /** A candy heart. */
+  drop(ctx, x, y, kind) {
+    const [color, mark] = powerLook[kind];
+    heart(ctx, x, y, 13, color);
+    letter(ctx, mark, x, y - 1);
   },
 
   /** A falling spark; it flickers as it falls. */
