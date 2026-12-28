@@ -1,0 +1,71 @@
+apps/game/src/play/audio/settings.ts
+  s_3880d094056c71::t_ba5eb3aa9e6184 1-12,15,17-33
+  s_3880d094056c71::t_7a915231725b3b 13-14,16
+apps/game/src/play/AudioControls.tsx
+  s_3880d094056c71::t_ba5eb3aa9e6184 1-57
+apps/game/src/strings.ts
+  s_3880d094056c71::t_ba5eb3aa9e6184 58-78,82
+apps/game/src/play/RunScreen.tsx
+  s_3880d094056c71::t_ba5eb3aa9e6184 7-9,15,46-48,51,80-81,174,187-188,214,229-230
+  s_3880d094056c71::t_01f5332494f9e3 175-178
+apps/game/src/play/PlayPage.tsx
+  s_3880d094056c71::t_ba5eb3aa9e6184 2,5,9-10,28-35,38-47,75,95-109,136
+apps/game/src/play/skins/valentine.ts
+  s_3880d094056c71::t_ba5eb3aa9e6184 1-135
+e2e/play.spec.ts
+  s_3880d094056c71::t_ba5eb3aa9e6184 16-23,89-92,102-104,106-109,113-135
+  s_3880d094056c71::t_01f5332494f9e3 93-101,105,110-112
+  s_3880d094056c71::t_376b397c0ea71c 136
+apps/game/src/play/skins/shapes.ts
+  s_3880d094056c71::t_ba5eb3aa9e6184 20-57
+  s_3880d094056c71::t_47941aac4a2519 19
+apps/game/src/play/skins/index.ts
+  s_3880d094056c71::t_ba5eb3aa9e6184 1-7
+apps/game/src/play/skins/christmas.ts
+  s_3880d094056c71::t_ba5eb3aa9e6184 2,51,54
+apps/game/src/play/render.test.ts
+  s_3880d094056c71::t_ba5eb3aa9e6184 2,10,13
+apps/game/src/play/audio/settings.test.ts
+  s_3880d094056c71::t_ba5eb3aa9e6184 1-36
+apps/game/src/play/PlayPage.test.tsx
+  s_3880d094056c71::t_ba5eb3aa9e6184 4-6,377-499,507-605
+  s_3880d094056c71::t_01f5332494f9e3 500-506
+apps/game/src/play/audio/sounds.ts
+  s_3880d094056c71::t_ba5eb3aa9e6184 1-94,97-108
+  s_3880d094056c71::t_01f5332494f9e3 95-96,109-112
+apps/game/src/play/audio/fakeAudio.ts
+  s_3880d094056c71::t_ba5eb3aa9e6184 1-5,7-11,23-33,35-42,44,46-48,50-63,73-74
+  s_3880d094056c71::t_01f5332494f9e3 6,12-22,34,43,45,49,64-72
+apps/game/src/play/audio/engine.test.ts
+  s_3880d094056c71::t_01f5332494f9e3 37,39-40,55-80,132-144,147-148
+  s_3880d094056c71::t_ba5eb3aa9e6184 1-36,38,41-54,81-131,145-146,149-150
+apps/game/src/play/skins/defender.ts
+  s_3880d094056c71::t_ba5eb3aa9e6184 1-129
+apps/game/src/play/skins/skins.test.ts
+  s_3880d094056c71::t_7a915231725b3b 74,80-81
+  s_3880d094056c71::t_ba5eb3aa9e6184 1-73,75-79,82-83
+apps/game/src/play/skins/types.ts
+  s_3880d094056c71::t_ba5eb3aa9e6184 1-2,7,12
+apps/game/src/play/audio/engine.ts
+  s_3880d094056c71::t_ba5eb3aa9e6184 1-171
+apps/game/src/play/useGameAudio.ts
+  s_3880d094056c71::t_ba5eb3aa9e6184 1-86
+apps/game/src/play/play.css
+  s_3880d094056c71::t_ba5eb3aa9e6184 90-149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ff9929b4279edf023ce3ea191a0cdd9b323eb017",
+  "prompts": {},
+  "sessions": {
+    "s_3880d094056c71": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84405eaa-926e-4f51-b529-45006aeda8de",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Kiryl Hlazkou <kiryl.hlazkou@ventionteams.com>"
+    }
+  }
+}
