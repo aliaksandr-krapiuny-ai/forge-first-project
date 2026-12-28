@@ -48,6 +48,32 @@ export const strings = {
   setNewPasswordHeading: 'Set new password',
   saveNewPassword: 'Save new password',
   sendNewLink: 'Send a new link',
+  /** The game page. */
+  play: {
+    playNow: 'Play now',
+    nickname: 'Your nickname',
+    change: 'Change',
+    christmas: 'Christmas / New Year',
+    startChristmas: 'Start Christmas run',
+    startLevel: 'Start Level (1–30)',
+    quickLevel: (level: number) => `Level ${level}`,
+    menuHint: '← → or A D move · Space fires · P or Esc pauses',
+    keys: '← → or A D: move · Space: fire · P or Esc: pause',
+    gameArea: 'game area',
+    level: 'Level',
+    score: 'Score',
+    lives: 'Lives',
+    levelTitle: (level: number) => `Level ${level}`,
+    paused: 'Paused',
+    resumeHint: 'Press P or Esc to resume.',
+    awayHint: 'Paused while you were away — press P or Esc to resume.',
+    resume: 'Resume',
+    gameOver: 'Game Over',
+    moreLevels: 'More levels coming soon',
+    causes: { lives: 'Out of Lives', invaded: 'The invaders landed' },
+    runScore: 'Run Score',
+    menu: 'Menu',
+  },
 } as const;
 
 /** The success message depends on whether the Player is, or can be, on the Leaderboard. */

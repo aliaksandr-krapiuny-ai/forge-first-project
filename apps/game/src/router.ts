@@ -42,6 +42,9 @@ export const FORGOT_PASSWORD_PATH = '/forgot-password';
 export const RESET_PASSWORD_PATH = '/reset-password';
 export const PRIVACY_PATH = '/privacy';
 export const TERMS_PATH = '/terms';
+/** The game: open with or without a session. */
+export const PLAY_PATH = '/play';
+export const isPlayPath = (path: string) => path === PLAY_PATH || path === `${PLAY_PATH}/`;
 
 const linkPaths = [VERIFY_EMAIL_PATH, LINK_EXPIRED_PATH, FORGOT_PASSWORD_PATH, RESET_PASSWORD_PATH];
 
@@ -51,7 +54,7 @@ export const isLinkPath = (path: string) => linkPaths.includes(path);
 /** The Privacy Notice and the Terms of Use: the same with or without a session. */
 export const isLegalPath = (path: string) => path === PRIVACY_PATH || path === TERMS_PATH;
 
-/** Pages for visitors; apart from these, the link and the legal pages, every address needs a session. */
+/** Pages for visitors; apart from these, the link and legal pages and the game, all need a session. */
 export const isPublicPath = (path: string) => path === LOGIN_PATH || path === REGISTER_PATH;
 
 /** The page to open after login: the `next` value if it is a protected page of this app, else `/`. */
@@ -68,6 +71,7 @@ export function safeNext(search: string): string {
   if (url.origin !== window.location.origin || url.pathname.startsWith('//')) return '/';
   const { pathname } = url;
   if (isPublicPath(pathname) || isLinkPath(pathname) || isLegalPath(pathname)) return '/';
+  if (isPlayPath(pathname)) return '/';
   return url.pathname + url.search + url.hash;
 }
 

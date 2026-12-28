@@ -10,6 +10,7 @@ import { RegisterPage } from './pages/RegisterPage.tsx';
 import { RetryNotice } from './pages/parts.tsx';
 import { ResetPasswordPage } from './pages/ResetPasswordPage.tsx';
 import { VerifyEmailPage } from './pages/VerifyEmailPage.tsx';
+import { PlayPage } from './play/PlayPage.tsx';
 import {
   FORGOT_PASSWORD_PATH,
   isLegalPath,
@@ -19,6 +20,7 @@ import {
   loginAddress,
   navigate,
   pageState,
+  isPlayPath,
   PRIVACY_PATH,
   REGISTER_PATH,
   RESET_PASSWORD_PATH,
@@ -44,7 +46,8 @@ function Pages() {
   // Where this visitor belongs instead, if not on this page.
   let redirect: string | undefined;
   if (session.status === 'player' && isPublic) redirect = safeNext(search);
-  if (session.status === 'anonymous' && !isPublic && !isLink && !isLegalPath(pathname)) {
+  const isOpen = isLegalPath(pathname) || isPlayPath(pathname);
+  if (session.status === 'anonymous' && !isPublic && !isLink && !isOpen) {
     redirect = loginAddress(address);
   }
 
@@ -59,6 +62,9 @@ function Pages() {
     const content = pathname === PRIVACY_PATH ? privacyNotice : termsOfUse;
     return <LegalPage key={pathname} content={content} />;
   }
+
+  // The game needs no session either, and stays as it is when the check ends or fails.
+  if (isPlayPath(pathname)) return <PlayPage />;
 
   // Stays mounted while the session is checked, so that the token is sent only once.
   if (pathname === VERIFY_EMAIL_PATH) {
