@@ -13,7 +13,14 @@ const read = (page: Page) => page.evaluate(() => window.__holidayInvaders!.read(
 
 test('a Run without a session: nickname, start, Game Over, Retry, Menu', async ({ page }) => {
   await page.goto('/play');
-  await page.getByLabel('Your nickname').fill('  Ann  ');
+  // M, S and N typed into the nickname are letters, not switches.
+  const nickname = page.getByLabel('Your nickname');
+  await nickname.pressSequentially('msn');
+  await expect(nickname).toHaveValue('msn');
+  await expect(page.getByRole('button', { name: 'Sound on (M)' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Effects on (S)' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Music on (N)' })).toBeVisible();
+  await nickname.fill('  Ann  ');
   await page.keyboard.press('Enter');
   await expect(page.getByText('Ann', { exact: true })).toBeVisible();
 
@@ -78,4 +85,52 @@ test('a Run without a session: nickname, start, Game Over, Retry, Menu', async (
   await page.evaluate(() => window.__holidayInvaders!.gameOver());
   await page.getByRole('button', { name: 'Menu' }).click();
   await expect(start).toBeFocused();
+});
+
+test('the holiday choice and the mute', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  // Keeps the page's AudioContext in reach, to see that it really runs.
+  await page.addInitScript(`
+    window.AudioContext = class extends window.AudioContext {
+      constructor() {
+        super();
+        window.__audio = this;
+      }
+    };
+  `);
+  await page.goto('/play');
+  await page.getByLabel('Your nickname').fill('Ann');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate<string>('window.__audio?.state')).toBe('running');
+  await page.getByRole('radio', { name: 'Defender of the Fatherland Day' }).check();
+
+  // The menu fits the window with the longest switch labels.
+  for (const key of ['s', 'n']) await page.keyboard.press(key);
+  // The keys act with a holiday radio focused.
+  await expect(page.getByRole('button', { name: 'Effects off (S)' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Music off (N)' })).toBeVisible();
+  const fits = () =>
+    page.evaluate<boolean>(
+      `document.documentElement.scrollHeight <= innerHeight &&
+       document.documentElement.scrollWidth <= innerWidth &&
+       [...document.querySelectorAll('.play-switch')].every((b) => b.scrollWidth <= b.clientWidth)`,
+    );
+  expect(await fits()).toBe(true);
+  for (const key of ['s', 'n']) await page.keyboard.press(key);
+
+  await page.getByRole('button', { name: 'Start Defender run' }).click();
+  await expect(page.getByText('Defender of the Fatherland Day')).toBeVisible();
+  await expect(page.getByText('M: mute · S: effects · N: music')).toBeVisible();
+  const state = (name: string) => page.getByRole('button', { name, exact: true });
+  await expect(state('Sound on')).toBeVisible();
+  await page.keyboard.press('m');
+  await expect(state('Muted')).toBeVisible();
+
+  // The choice outlasts a reload, and M gives the sound back.
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Muted (M)' })).toBeVisible();
+  await page.keyboard.press('m');
+  await expect(page.getByRole('button', { name: 'Sound on (M)' })).toBeVisible();
+  expect(errors).toEqual([]);
 });

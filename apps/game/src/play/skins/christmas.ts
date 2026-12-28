@@ -1,4 +1,5 @@
 import { strings } from '../../strings.ts';
+import { christmasTune, cues } from '../audio/sounds.ts';
 import { HEIGHT, WIDTH } from '../rules.ts';
 import { circle, type Ctx, polygon } from './shapes.ts';
 import type { Skin } from './types.ts';
@@ -47,8 +48,10 @@ function imp(ctx: Ctx, x: number, y: number, color: string, wink: boolean) {
 }
 
 export const christmas: Skin = {
+  id: 'christmas',
   name: strings.play.christmas,
   startLabel: strings.play.startChristmas,
+  sound: { music: christmasTune, cues },
 
   background(ctx, time) {
     ctx.fillStyle = colors.sky;

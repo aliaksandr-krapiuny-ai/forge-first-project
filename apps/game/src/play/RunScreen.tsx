@@ -4,11 +4,15 @@ import { flushSync } from 'react-dom';
 import { isDeviceSupported } from '../device/deviceSupport.ts';
 import { keepFocus } from '../pages/parts.tsx';
 import { strings } from '../strings.ts';
+import { AudioStateButton } from './AudioControls.tsx';
+import type { AudioSettings } from './audio/settings.ts';
+import { cueOf } from './audio/sounds.ts';
 import { render } from './render.ts';
 import { createRun, type Game, HEIGHT, STEP, step, WIDTH } from './rules.ts';
 import type { Skin } from './skins/types.ts';
 import { installTestHook } from './testHook.ts';
 import { createTiming, planSteps } from './timing.ts';
+import type { Sound } from './useGameAudio.ts';
 
 const LEFT = ['ArrowLeft', 'KeyA'];
 const RIGHT = ['ArrowRight', 'KeyD'];
@@ -39,9 +43,12 @@ interface Props {
   skin: Skin;
   startLevel: number;
   onMenu: () => void;
+  sound: Sound;
+  settings: AudioSettings;
+  toggle: (key: keyof AudioSettings) => void;
 }
 
-export function RunScreen({ skin, startLevel, onMenu }: Props) {
+export function RunScreen({ skin, startLevel, onMenu, sound, settings, toggle }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const primary = useRef<HTMLButtonElement>(null);
   const [first] = useState(() => createRun(Math.random, startLevel));
@@ -70,6 +77,8 @@ export function RunScreen({ skin, startLevel, onMenu }: Props) {
     releaseKeys();
     paused.current = next;
     setPause(next);
+    // Now: a hidden tab draws no frame that would do it.
+    if (next) sound.music(null);
   };
   const retry = () => {
     game.current = createRun(Math.random, startLevel);
@@ -162,7 +171,11 @@ export function RunScreen({ skin, startLevel, onMenu }: Props) {
         for (let i = 0; i < plan.steps; i++) {
           const pressed = (codes: string[]) =>
             codes.some((code) => held.has(code) || (i === 0 && tapped.has(code)));
-          step(game.current, { left: pressed(LEFT), right: pressed(RIGHT), fire: pressed(FIRE) });
+          const input = { left: pressed(LEFT), right: pressed(RIGHT), fire: pressed(FIRE) };
+          for (const event of step(game.current, input)) {
+            const cue = cueOf(event);
+            if (cue) sound.play(skin.sound.cues[cue]);
+          }
           time += STEP;
         }
         if (plan.steps > 0) {
@@ -171,6 +184,8 @@ export function RunScreen({ skin, startLevel, onMenu }: Props) {
         }
         if (game.current.cause) releaseKeys();
       }
+      // The tune plays only while the Run does.
+      sound.music(stopped() ? null : skin.sound.music);
 
       const next = viewOf(game.current);
       if (!same(next, shown.current)) {
@@ -196,7 +211,7 @@ export function RunScreen({ skin, startLevel, onMenu }: Props) {
       window.removeEventListener('blur', away);
       document.removeEventListener('visibilitychange', hidden);
     };
-  }, [skin]);
+  }, [skin, sound]);
 
   const { level, score, lives, interstitial, cause } = view;
   const text = strings.play;
@@ -211,7 +226,8 @@ export function RunScreen({ skin, startLevel, onMenu }: Props) {
             {text.level} {level} · {text.score} {points(score)}
           </span>
           <span>
-            {text.lives} <strong>{lives}</strong>
+            <AudioStateButton settings={settings} toggle={toggle} /> {text.lives}{' '}
+            <strong>{lives}</strong>
           </span>
         </div>
         <div className="play-field">

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { christmasTune, cues } from './audio/sounds.ts';
 import { render } from './render.ts';
 import { CELL, createRun, HERO_Y } from './rules.ts';
 import type { Ctx } from './skins/shapes.ts';
@@ -6,8 +7,10 @@ import type { Skin } from './skins/types.ts';
 
 const fakeSkin = () =>
   ({
+    id: 'christmas',
     name: '',
     startLabel: '',
+    sound: { music: christmasTune, cues },
     background: vi.fn(),
     hero: vi.fn(),
     enemy: vi.fn(),
