@@ -1,0 +1,67 @@
+apps/game/src/play/PlayPage.test.tsx
+  s_3880d094056c71::t_c069c7e319fffb 193-276,506-507,804-817
+apps/game/src/play/RunScreen.tsx
+  s_3880d094056c71::t_1ff7db7cba1864 2,13,31-51,58-76,226-227,229,275,277,305-307,315-326,342-343
+apps/game/src/play/audio/engine.test.ts
+  s_3880d094056c71::t_6af1fc45aefdc9 143-144,156-159
+apps/game/src/play/audio/sounds.ts
+  s_3880d094056c71::t_afdbf992c7d705 72-73,104,117-120
+apps/game/src/play/fx.test.ts
+  s_3880d094056c71::t_3b600feaea522c 3-11,128-167
+apps/game/src/play/fx.ts
+  s_3880d094056c71::t_7f4526f291e2dc 13-14,70-72,91,101-110
+apps/game/src/play/play.css
+  s_3880d094056c71::t_77cbd0fdf8e22b 5,76-91
+apps/game/src/play/render.test.ts
+  s_3880d094056c71::t_510cc7a90efde4 30-32,35-52,115-158
+apps/game/src/play/render.ts
+  s_3880d094056c71::t_275342910aa2c8 3-14,20-49,58,66-67
+apps/game/src/play/rules.test.ts
+  s_3880d094056c71::t_549948a4b18a89 7-9,12-13,17,43-48,251,257,261-264,266-267,644-950
+apps/game/src/play/rules.ts
+  s_3880d094056c71::t_5ece39b88f0584 25-29,52,54-55,85-88,91-109,127-130,153-160,187-194,202-204,217,224-225,244-262,283-286,369-370,391-419,422-429,431,438-440,449-450,456-459,464-510,512-513,516,520,526-553,562,568-575,587-588,594,598,652-653,659,663-682,702-703,706-708,711-712,715-716,720
+apps/game/src/play/skins/christmas.ts
+  s_3880d094056c71::t_54eb5f29e665ca 21,24-26,37,40,65-66,117-131
+apps/game/src/play/skins/defender.ts
+  s_3880d094056c71::t_11c161e0f0b417 66-67,119-153
+apps/game/src/play/skins/skins.test.ts
+  s_3880d094056c71::t_aaa64ce7084e28 37,53,78,94-107,138-139
+apps/game/src/play/skins/types.ts
+  s_3880d094056c71::t_ca336fb3787ae0 3,21-24,38-39
+apps/game/src/play/skins/valentine.ts
+  s_3880d094056c71::t_932880dad6882b 46-53,56,69-75,86-87,144-161
+apps/game/src/play/testHook.ts
+  s_3880d094056c71::t_91cbd1941489ee 5,17-18,20,22-27,43-53,56-57,67-68,75-82
+apps/game/src/strings.ts
+  s_3880d094056c71::t_9cf3a2e9b4ae56 106-113
+e2e/play.spec.ts
+  s_3880d094056c71::t_27236dd5f7f0ff 7-8,39-40,159-196
+packages/game-data/src/data/enemies.json
+  s_3880d094056c71::t_87f60f5008f01d 3-5
+packages/game-data/src/data/levels.json
+  s_3880d094056c71::t_1f0d938839e2f5 6,8-9,11-12,14-18,20-21,23-24,26-27,29-31
+packages/game-data/src/data/powerups.json
+  s_3880d094056c71::t_17d7abe41d0fd7 14-15
+packages/game-data/src/data/scoring.json
+  s_3880d094056c71::t_3ba7283bf83d58 4
+packages/game-data/src/index.test.ts
+  s_3880d094056c71::t_0e620293822459 19-25,41-76,102,109-125
+packages/game-data/src/schema.ts
+  s_3880d094056c71::t_21f5f450f8f604 32-33,48-66,89-90,95,104-111,114-143,166-185
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f29f5be51eb8a13208a76ef2f0c459622f39f4ff",
+  "prompts": {},
+  "sessions": {
+    "s_3880d094056c71": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84405eaa-926e-4f51-b529-45006aeda8de",
+        "model": "unknown"
+      },
+      "human_author": "Kiryl Hlazkou <kiryl.hlazkou@ventionteams.com>"
+    }
+  }
+}
