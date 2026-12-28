@@ -1,0 +1,19 @@
+apps/game/src/App.tsx
+  s_3880d094056c71::t_87138e67ff32b4 136-137,140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "74b59befe86d1e5f6f3103686d7b4480a963024b",
+  "prompts": {},
+  "sessions": {
+    "s_3880d094056c71": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84405eaa-926e-4f51-b529-45006aeda8de",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Kiryl Hlazkou <kiryl.hlazkou@ventionteams.com>"
+    }
+  }
+}
