@@ -1,11 +1,13 @@
 /** The game page, open without a session: nickname, temporary menu, Run. */
-import { type FormEvent, type KeyboardEvent, useState } from 'react';
+import { type FormEvent, type KeyboardEvent, useEffect, useState } from 'react';
 import { Field, FormScreen } from '../pages/parts.tsx';
 import { strings } from '../strings.ts';
+import { AudioSwitches } from './AudioControls.tsx';
 import { cleanName, loadName, saveName } from './results.ts';
 import { clampLevel, LAST_LEVEL } from './rules.ts';
 import { RunScreen } from './RunScreen.tsx';
-import { christmas } from './skins/christmas.ts';
+import { skins } from './skins/index.ts';
+import { useGameAudio } from './useGameAudio.ts';
 import './play.css';
 
 const QUICK_LEVELS = [1, 10, 20, 30];
@@ -23,10 +25,26 @@ export function PlayPage() {
   const [screen, setScreen] = useState<'name' | 'menu' | 'run'>(name ? 'menu' : 'name');
   // As typed, so that the field can be empty while a number is being entered.
   const [level, setLevel] = useState('1');
-  const skin = christmas;
+  const [skin, setSkin] = useState(skins[0]!);
+  const { settings, toggle, sound } = useGameAudio();
+  const switches = <AudioSwitches settings={settings} toggle={toggle} />;
+
+  // The menus play the tune of the chosen holiday; a Run looks after its own.
+  useEffect(() => {
+    if (screen !== 'run') sound.music(skin.sound.music);
+  }, [screen, skin, sound]);
 
   if (screen === 'run') {
-    return <RunScreen skin={skin} startLevel={clampLevel(level)} onMenu={() => setScreen('menu')} />;
+    return (
+      <RunScreen
+        skin={skin}
+        startLevel={clampLevel(level)}
+        onMenu={() => setScreen('menu')}
+        sound={sound}
+        settings={settings}
+        toggle={toggle}
+      />
+    );
   }
 
   if (screen === 'name') {
@@ -54,6 +72,7 @@ export function PlayPage() {
           <button type="submit" className="button-primary" disabled={!cleanName(typed)}>
             {strings.continue}
           </button>
+          {switches}
         </form>
       </FormScreen>
     );
@@ -73,6 +92,21 @@ export function PlayPage() {
             {strings.play.change}
           </button>
         </div>
+        <fieldset className="play-holidays">
+          <legend>{strings.play.holiday}</legend>
+          {skins.map((choice) => (
+            <label key={choice.id}>
+              <input
+                type="radio"
+                name="holiday"
+                value={choice.id}
+                checked={choice === skin}
+                onChange={() => setSkin(choice)}
+              />
+              {choice.name}
+            </label>
+          ))}
+        </fieldset>
         <Field
           id="start-level"
           label={strings.play.startLevel}
@@ -99,6 +133,7 @@ export function PlayPage() {
         <button type="submit" className="button-primary" autoFocus>
           {skin.startLabel}
         </button>
+        {switches}
         <p className="hint">{strings.play.menuHint}</p>
       </form>
     </FormScreen>

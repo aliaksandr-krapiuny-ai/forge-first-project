@@ -1,6 +1,9 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { strings } from '../strings.ts';
+import { fakeAudio } from './audio/fakeAudio.ts';
+import { AUDIO_KEY, loadSettings } from './audio/settings.ts';
+import { christmasTune, defenderTune, valentineTune } from './audio/sounds.ts';
 import { PlayPage } from './PlayPage.tsx';
 import { cleanName, PLAYER_KEY } from './results.ts';
 import { BANNER_SECONDS, HERO_Y, STEP, WIDTH } from './rules.ts';
@@ -369,5 +372,234 @@ describe('timing', () => {
     on.press('Space', 4);
     for (let i = 0; i <= 61; i++) on.frame(10 + i * (1000 / 60), i === 0);
     expect(log.mock.calls.flat()).toEqual(['[timing] Space: 6.0 ms, frame 1', '[timing] 60.0 FPS']);
+  });
+});
+
+describe('holidays', () => {
+  const radio = (name: string) => screen.getByRole('radio', { name });
+
+  const menu = () => {
+    window.sessionStorage.setItem(PLAYER_KEY, '{"name":"Ann"}');
+    render(<PlayPage />);
+  };
+
+  it('offers the three, with Christmas chosen', () => {
+    menu();
+    expect(screen.getByRole('group', { name: text.holiday })).toBeTruthy();
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
+    expect(radio(text.christmas)).toHaveProperty('checked', true);
+  });
+
+  it.each([
+    [text.valentine, text.startValentine],
+    [text.defender, text.startDefender],
+  ])('plays %s by the same rules', (name, start) => {
+    menu();
+    fireEvent.click(radio(name));
+    fireEvent.click(button(start));
+    play(BANNER_SECONDS + 0.1);
+    expect(screen.getByText(name)).toBeTruthy();
+    expect(state()).toMatchObject({ level: 1, lives: 3, score: 0 });
+    window.__holidayInvaders!.gameOver();
+    play(0.1);
+    fireEvent.click(button(text.menu));
+    expect(radio(name)).toHaveProperty('checked', true);
+  });
+});
+
+describe('sound', () => {
+  let fake: ReturnType<typeof fakeAudio>;
+  /** The frequency of every note and effect started, to tell which tune plays. */
+  let heard: number[];
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    fake = fakeAudio();
+    heard = [];
+    const oscillator = fake.context.createOscillator;
+    fake.context.createOscillator = () => {
+      const made = oscillator();
+      made.frequency.setValueAtTime = vi.fn((value: number) => void heard.push(value));
+      return made;
+    };
+    vi.stubGlobal('AudioContext', function AudioContext() {
+      return fake.make();
+    });
+  });
+  afterEach(() => void vi.useRealTimers());
+
+  /** A tune is playing exactly while its loop timer runs. */
+  const music = () => vi.getTimerCount() === 1;
+  const hide = (hidden: boolean) => {
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(hidden);
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+  };
+  const first = (track: typeof christmasTune) => 440 * 2 ** ((track.melody[0]! - 69) / 12);
+  const hud = (name: string) => screen.queryByRole('button', { name });
+
+  it('starts on the first key press or click, not before', () => {
+    render(<PlayPage />);
+    expect(fake.make).not.toHaveBeenCalled();
+    fireEvent.pointerUp(document.body);
+    expect(fake.make).toHaveBeenCalledTimes(1);
+    expect(music()).toBe(true);
+    expect(heard).toContain(first(christmasTune));
+  });
+
+  it('leaves the letters typed into the fields alone', () => {
+    render(<PlayPage />);
+    const field = screen.getByLabelText(text.nickname);
+    for (const code of ['KeyM', 'KeyS', 'KeyN']) expect(fireEvent.keyDown(field, { code })).toBe(true);
+    expect(window.sessionStorage.getItem(AUDIO_KEY)).toBeNull();
+    fireEvent.change(field, { target: { value: 'msn' } });
+    fireEvent.click(button(strings.continue));
+    fireEvent.keyDown(screen.getByLabelText(text.startLevel), { code: 'KeyM' });
+    expect(window.sessionStorage.getItem(AUDIO_KEY)).toBeNull();
+    expect(button(text.audio.soundOn)).toBeTruthy();
+  });
+
+  it.each([{ repeat: true }, { ctrlKey: true }, { altKey: true }, { metaKey: true }])(
+    'ignores M with %o',
+    (options) => {
+      render(<PlayPage />);
+      fireEvent.keyDown(document.body, { code: 'KeyM', ...options });
+      expect(loadSettings().muted).toBe(false);
+    },
+  );
+
+  it('toggles with the keys and the switches, and keeps the choice over a reload', () => {
+    window.sessionStorage.setItem(PLAYER_KEY, '{"name":"Ann"}');
+    const page = render(<PlayPage />);
+    key('KeyS');
+    expect(button(text.audio.effectsOff).getAttribute('data-off')).toBe('true');
+    fireEvent.click(button(text.audio.musicOn));
+    expect(button(text.audio.musicOff)).toBeTruthy();
+    expect(music()).toBe(false);
+    key('KeyM');
+    expect(button(text.audio.muted)).toBeTruthy();
+    page.unmount();
+    render(<PlayPage />);
+    expect(loadSettings()).toEqual({ muted: true, effects: false, music: false });
+    expect(button(text.audio.muted)).toBeTruthy();
+    expect(button(text.audio.effectsOff)).toBeTruthy();
+    expect(button(text.audio.musicOff)).toBeTruthy();
+  });
+
+  it('plays the tune of the chosen holiday in the menu and in the Run', () => {
+    window.sessionStorage.setItem(PLAYER_KEY, '{"name":"Ann"}');
+    render(<PlayPage />);
+    fireEvent.click(screen.getByRole('radio', { name: text.valentine }));
+    fireEvent.pointerUp(document.body);
+    expect(heard).toContain(first(valentineTune));
+    heard.length = 0;
+    fireEvent.click(screen.getByRole('radio', { name: text.defender }));
+    expect(heard).toContain(first(defenderTune));
+    fireEvent.click(button(text.startDefender));
+    play(0.1);
+    expect(music()).toBe(true);
+    // Paused and resumed in the Run, the tune starts again: still the holiday's own.
+    key('KeyP');
+    heard.length = 0;
+    key('KeyP');
+    play(0.1);
+    expect(heard).toContain(first(defenderTune));
+    expect(heard).not.toContain(first(christmasTune));
+  });
+
+  it('mutes all with M, says so in the HUD and restores the switches', () => {
+    startRun();
+    fireEvent.pointerUp(document.body);
+    play(0.1);
+    expect(music()).toBe(true);
+    key('KeyM');
+    expect(hud(text.audio.state.muted)!.getAttribute('data-off')).toBe('true');
+    expect(music()).toBe(false);
+    expect(fake.effects().gain.value).toBe(0);
+    play(0.1);
+    expect(music()).toBe(false);
+    key('KeyM');
+    expect(hud(text.audio.state.soundOn)!.getAttribute('data-off')).toBe('false');
+    expect(music()).toBe(true);
+    key('KeyS');
+    expect(hud(text.audio.state.effectsOff)).not.toBeNull();
+    key('KeyN');
+    expect(hud(text.audio.state.soundOff)).not.toBeNull();
+    key('KeyS');
+    expect(hud(text.audio.state.musicOff)).not.toBeNull();
+    const state = hud(text.audio.state.musicOff)!;
+    expect(state.tabIndex).toBe(-1);
+    fireEvent.click(state);
+    expect(hud(text.audio.state.muted)).not.toBeNull();
+    fireEvent.click(hud(text.audio.state.muted)!);
+    expect(hud(text.audio.state.musicOff)).not.toBeNull();
+  });
+
+  it('sounds a cue for an event', () => {
+    startRun();
+    fireEvent.pointerUp(document.body);
+    play(0.1);
+    heard.length = 0;
+    key('Space');
+    play(1 / 60);
+    expect(heard).toEqual([880]);
+  });
+
+  it('keeps the tune silent while paused or hidden, and restarts it on Resume', () => {
+    startRun();
+    key('KeyP');
+    expect(music()).toBe(false);
+    play(0.1);
+    expect(music()).toBe(false);
+    key('KeyP');
+    play(0.1);
+    expect(music()).toBe(true);
+    hide(true);
+    expect(music()).toBe(false);
+    hide(false);
+    expect(music()).toBe(false);
+    fireEvent.click(button(text.resume));
+    play(0.1);
+    expect(music()).toBe(true);
+  });
+
+  it('stops the menu tune in a hidden tab or a small window, and brings it back', () => {
+    render(<PlayPage />);
+    fireEvent.pointerUp(document.body);
+    hide(true);
+    expect(music()).toBe(false);
+    hide(false);
+    expect(music()).toBe(true);
+    setViewport(1279, 720);
+    act(() => void window.dispatchEvent(new Event('resize')));
+    expect(music()).toBe(false);
+    key('KeyM');
+    expect(loadSettings().muted).toBe(false);
+    setViewport(1280, 720);
+    act(() => void window.dispatchEvent(new Event('resize')));
+    expect(music()).toBe(true);
+  });
+
+  it('plays the game-over cue once, with the tune silent', () => {
+    startRun();
+    fireEvent.pointerUp(document.body);
+    play(0.1);
+    window.__holidayInvaders!.gameOver();
+    heard.length = 0;
+    play(2);
+    // The first note of the jingle: MIDI 67.
+    const jingle = 440 * 2 ** ((67 - 69) / 12);
+    expect(heard.filter((value) => value === jingle)).toHaveLength(1);
+    expect(music()).toBe(false);
+    fireEvent.click(button(strings.retry));
+    play(0.1);
+    expect(music()).toBe(true);
+  });
+
+  it('clears the music timer and closes the context when the page goes', () => {
+    const page = render(<PlayPage />);
+    fireEvent.pointerUp(document.body);
+    page.unmount();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(fake.context.close).toHaveBeenCalled();
   });
 });
