@@ -25,16 +25,12 @@ const shieldLayoutSchema = z.strictObject({
   rows: z.array(z.string().regex(/^[#.]+$/)).min(1),
 });
 
-const enemyTypeSchema = z.strictObject({
-  id,
-  hits: z.number().int().positive(),
-  pointsFactor: positive,
-});
-
 const scoringSchema = z.strictObject({
   /** Points of a normal enemy by formation row, top row first. */
   rowPoints: z.array(z.number().int().positive()).length(FORMATION_ROWS),
   levelClearBonus: z.number().int().nonnegative(),
+  /** Points for destroying every enemy of a bonus Level in time. */
+  bonusClearBonus: z.number().int().nonnegative(),
   /** Points for a Bonus Target. */
   bonusTarget: z.number().int().positive(),
   /** An extra Life each time the Score crosses a multiple of this. */
@@ -48,6 +44,25 @@ const count = z.number().int().positive();
 const waitSchema = z
   .strictObject({ min: positive, max: positive })
   .refine((wait) => wait.min <= wait.max, 'min is above max');
+
+const enemyTypeSchema = z.strictObject({
+  id,
+  hits: count,
+  pointsFactor: positive,
+  /** Sways about its place: how far to either side, and how fast. */
+  sway: z.strictObject({ width: positive, rate: positive }).optional(),
+  /** Leaves its place to swoop at the Hero. */
+  dive: z
+    .strictObject({
+      /** Speed downwards, and sideways towards the Hero, units per second. */
+      fall: positive,
+      drift: positive,
+      /** Seconds before the first dive of a Level, and between the next ones. */
+      first: positive,
+      every: waitSchema,
+    })
+    .optional(),
+});
 
 const powerUpsSchema = z.strictObject({
   /** Chance that a destroyed enemy drops a Power-up. */
@@ -71,24 +86,60 @@ const powerUpsSchema = z.strictObject({
     width: positive,
     fireSeconds: positive,
     maxShots: count,
+    /** Health one strong shot takes from a Boss. */
+    bossDamage: count,
   }),
   bonusTarget: z.strictObject({ first: waitSchema, every: waitSchema, speed: positive }),
 });
 
-const levelSchema = z.strictObject({
+const formationFields = {
   level: z.number().int(),
-  type: z.literal('standard'),
   formation: id,
-  shields: id,
   /** Where the top row starts. */
   top: positive,
   /** Speed of the full formation, units per second. */
   speed: positive,
-  /** Seconds between enemy shots while the formation is full. */
-  fireEvery: positive,
   /** The enemy type of each formation row. */
   enemyRows: z.array(id).length(FORMATION_ROWS),
+};
+
+const standardLevelSchema = z.strictObject({
+  ...formationFields,
+  type: z.literal('standard'),
+  shields: id,
+  /** Seconds between enemy shots while the formation is full. */
+  fireEvery: positive,
 });
+
+/** Against the clock: no Cover Shields, no enemy shots, and the formation never steps down. */
+const bonusLevelSchema = z.strictObject({
+  ...formationFields,
+  type: z.literal('bonus'),
+  seconds: positive,
+});
+
+const bossLevelSchema = z.strictObject({
+  level: z.number().int(),
+  type: z.literal('boss'),
+  shields: id,
+  /** Points for destroying the Boss. */
+  bonus: count,
+  hp: count,
+  /** Speed from side to side, units per second. */
+  speed: positive,
+  /** How long each attack lasts before the other takes its turn. */
+  patternSeconds: positive,
+  /** A volley aimed at the Hero: `spread` is the sideways speed added to each shot. */
+  fan: z.strictObject({ every: positive, spread: z.array(z.number()).min(1), speed: positive }),
+  /** Single shots from anywhere within `width` around the Boss. */
+  rain: z.strictObject({ every: positive, speed: positive, width: positive }),
+});
+
+const levelSchema = z.discriminatedUnion('type', [
+  standardLevelSchema,
+  bonusLevelSchema,
+  bossLevelSchema,
+]);
 
 export const gameDataSchema = z
   .strictObject({
@@ -112,10 +163,26 @@ export const gameDataSchema = z
     data.levels.forEach((entry, index) => {
       const at = `level ${index + 1}`;
       if (entry.level !== index + 1) fail(`${at}: the entry is numbered ${entry.level}`);
-      if (!formations.has(entry.formation)) fail(`${at}: unknown formation "${entry.formation}"`);
-      if (!shields.has(entry.shields)) fail(`${at}: unknown shield layout "${entry.shields}"`);
-      for (const type of entry.enemyRows) {
-        if (!enemies.has(type)) fail(`${at}: unknown enemy type "${type}"`);
+      if (entry.type !== 'boss') {
+        if (!formations.has(entry.formation)) {
+          fail(`${at}: unknown formation "${entry.formation}"`);
+        }
+        for (const type of entry.enemyRows) {
+          if (!enemies.has(type)) fail(`${at}: unknown enemy type "${type}"`);
+        }
+      }
+      if (entry.type !== 'bonus' && !shields.has(entry.shields)) {
+        fail(`${at}: unknown shield layout "${entry.shields}"`);
+      }
+      const { levelClearBonus, bonusClearBonus } = data.scoring;
+      if (entry.type === 'boss' && entry.bonus <= Math.max(levelClearBonus, bonusClearBonus)) {
+        fail(`${at}: the Boss bonus is not above the clear bonus`);
+      }
+      // One Boss to each ten Levels: its rank, and so its look, comes from the Level.
+      if (entry.type === 'boss' && (index + 1) % 10 !== 0) fail(`${at}: a Boss needs a tenth Level`);
+      const dives = (type: string) => data.enemyTypes.some((e) => e.id === type && e.dive);
+      if (entry.type === 'bonus' && entry.enemyRows.some(dives)) {
+        fail(`${at}: a bonus Level has no divers`);
       }
     });
   });

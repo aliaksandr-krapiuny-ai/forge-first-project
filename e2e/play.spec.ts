@@ -4,6 +4,8 @@ import { expect, type Page, test } from '@playwright/test';
 declare const window: {
   __holidayInvaders: {
     read: () => Record<'level' | 'score' | 'lives' | 'banner' | 'heroX' | 'shots', number>;
+    defeatBoss: () => void;
+    expireBonus: () => void;
     gameOver: () => void;
     placeDrop: (kind: 'rapid') => void;
     placeBonus: () => void;
@@ -34,6 +36,8 @@ test('a Run without a session: nickname, start, Game Over, Retry, Menu', async (
   await expect(page.getByLabel('game area')).toBeVisible();
   await expect(page.getByText('Level 10', { exact: true })).toBeVisible();
   expect(await read(page)).toMatchObject({ level: 10, lives: 3, score: 0 });
+  // A Boss Level.
+  await expect(page.getByRole('meter', { name: 'Boss health' })).toBeVisible();
   // All of the game is inside 1280×720: the page hides what overflows, so it cannot be scrolled to.
   for (const part of ['.play-hud', '.play-keys']) {
     const box = (await page.locator(part).boundingBox())!;
@@ -151,4 +155,42 @@ test('a pickup counts down, and the Bonus Target pays 300', async ({ page }) => 
 
   await page.evaluate(() => window.__holidayInvaders!.placeBonus());
   await expect(page.getByText('Level 1 · Score 300')).toBeVisible();
+});
+
+/** A Run started at a Level from the menu. */
+async function startAt(page: Page, level: number) {
+  await page.goto('/play');
+  await page.getByLabel('Your nickname').fill('Ann');
+  await page.keyboard.press('Enter');
+  await page.getByLabel('Start Level (1–30)').fill(String(level));
+  await page.getByRole('button', { name: 'Start Christmas run' }).click();
+  await expect(page.getByLabel('game area')).toBeVisible();
+}
+
+test('bonus Level 5 runs out of time: Level 6 with no bonus', async ({ page }) => {
+  await startAt(page, 5);
+  await expect(page.getByText('Bonus level — nobody shoots back')).toBeVisible();
+  await expect(page.getByText(/Bonus time 1[0-5] s/)).toBeVisible();
+  await page.evaluate(() => window.__holidayInvaders!.expireBonus());
+  await expect(page.getByText("Time's up — no bonus")).toBeVisible();
+  expect(await read(page)).toMatchObject({ level: 6, score: 0, lives: 3 });
+});
+
+test('the Level 10 Boss pays its bonus, and Level 11 starts', async ({ page }) => {
+  await startAt(page, 10);
+  await expect(page.getByText('Boss incoming')).toBeVisible();
+  const bar = page.getByRole('meter', { name: 'Boss health' });
+  await expect(bar).toBeVisible();
+  await page.evaluate(() => window.__holidayInvaders!.defeatBoss());
+  await expect(page.getByText('Boss bonus +2,000')).toBeVisible();
+  await expect(bar).toBeHidden();
+  expect(await read(page)).toMatchObject({ level: 11, score: 2000 });
+});
+
+test('the Level 30 Boss completes the Run', async ({ page }) => {
+  await startAt(page, 30);
+  await page.evaluate(() => window.__holidayInvaders!.defeatBoss());
+  const panel = page.getByRole('dialog', { name: 'More levels coming soon' });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText('6,000')).toBeVisible();
 });

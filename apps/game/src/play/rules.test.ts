@@ -4,11 +4,17 @@ import { heroShown } from './render.ts';
 import {
   BANNER_SECONDS,
   BONUS_Y,
+  BOSS_HALF_W,
+  BOSS_MARGIN,
+  BOSS_Y,
   clampLevel,
   createRun,
+  ENEMY_H,
+  enemyPosition,
   type Game,
   type GameEvent,
   HERO_HALF,
+  HEIGHT,
   HERO_Y,
   type Input,
   INVULNERABLE_SECONDS,
@@ -32,6 +38,12 @@ function seeded(seed: number) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+/** A Hero shot that destroys the Boss on the next step. */
+function lastHit(game: Game) {
+  game.boss!.hp = 1;
+  game.shots = [{ x: game.boss!.x, y: game.boss!.y + 8 }];
 }
 
 /** A Run past the interstitial. */
@@ -236,19 +248,23 @@ describe('Level clear', () => {
 
   it('ends the Run after Level 30', () => {
     const game = playing(LAST_LEVEL);
-    game.enemies = [];
+    lastHit(game);
     const events = step(game, idle);
     expect(game).toMatchObject({ level: LAST_LEVEL, cause: 'completed' });
     expect(events.at(-1)).toMatchObject({ type: 'runEnded', cause: 'completed' });
   });
 
-  it('can load and clear every Level', () => {
+  it('can load and finish every Level', () => {
     const game = createRun(seeded(1), 1);
     for (let level = 1; level <= LAST_LEVEL; level++) {
       expect(game.level).toBe(level);
-      expect(game.shields.length).toBeGreaterThan(0);
+      const { type } = gameData.levels[level - 1]!;
+      expect(game.shields.length > 0).toBe(type !== 'bonus');
+      expect(game.enemies.length > 0).toBe(type !== 'boss');
+      expect(game.boss !== null).toBe(type === 'boss');
       game.banner = 0;
-      game.enemies = [];
+      if (game.boss) lastHit(game);
+      else game.enemies = [];
       step(game, idle);
     }
     expect(game.cause).toBe('completed');
@@ -623,5 +639,312 @@ describe('extra Life by shooting', () => {
     }
     expect(typed(step(game, idle), 'life')).toHaveLength(1);
     expect(game.lives).toBe(4);
+  });
+});
+
+/** The first enemy of a type, alone on the field with one far away, so that the Level goes on. */
+function alone(game: Game, type: string) {
+  const enemy = game.enemies.find((e) => e.type === type)!;
+  const other = game.enemies.find((e) => e !== enemy)!;
+  game.enemies = [enemy, other];
+  game.total = 2;
+  return enemy;
+}
+
+/** A diver just above the Hero. */
+function crashing(game: Game) {
+  const diver = alone(game, 'diver');
+  diver.dive = { x: game.heroX, y: HERO_Y - 12 };
+  game.diveIn = 1000;
+  return diver;
+}
+
+describe('diving enemy', () => {
+  it('costs the unprotected Hero a Life, is gone and pays nothing', () => {
+    const game = quiet(7);
+    const diver = crashing(game);
+    expect(step(game, idle)).toEqual([{ type: 'lifeLost', lives: 2, x: game.heroX, y: HERO_Y }]);
+    expect(game.enemies).not.toContain(diver);
+    expect(game).toMatchObject({ score: 0, invulnerable: INVULNERABLE_SECONDS });
+  });
+
+  it('ends the Run with the last Life', () => {
+    const game = quiet(7);
+    game.lives = 1;
+    crashing(game);
+    expect(typed(step(game, idle), 'runEnded')).toMatchObject([{ cause: 'lives' }]);
+  });
+
+  it.each(['invulnerable', 'shield'])('is gone without a Life lost: %s', (guard) => {
+    const game = quiet(7);
+    if (guard === 'shield') game.timers.shield = 5;
+    else game.invulnerable = 1;
+    const diver = crashing(game);
+    expect(step(game, idle)).toMatchObject([{ type: 'enemyHit' }]);
+    expect(game.enemies).not.toContain(diver);
+    expect(game.lives).toBe(3);
+  });
+
+  it('leaves one at a time, homes on the Hero and returns to its place when it misses', () => {
+    const game = quiet(7);
+    game.invulnerable = 1000;
+    game.shields = [];
+    const divers = () => game.enemies.filter((enemy) => enemy.dive);
+    const rules = gameData.enemyTypes.find((type) => type.id === 'diver')!.dive!;
+    expect(game.diveIn).toBe(rules.first);
+    run(game, rules.first - 0.1);
+    expect(divers()).toHaveLength(0);
+    game.heroX = WIDTH - HERO_HALF;
+    run(game, 0.2);
+    expect(divers()).toHaveLength(1);
+    expect(game.diveIn).toBeGreaterThan(rules.every.min - 0.2);
+    expect(game.diveIn).toBeLessThanOrEqual(rules.every.max);
+    const diver = divers()[0]!;
+    const from = { ...diver.dive! };
+    step(game, idle);
+    expect(diver.dive!.y - from.y).toBeCloseTo(rules.fall * STEP);
+    expect(diver.dive!.x - from.x).toBeCloseTo(rules.drift * STEP);
+    // Far from the Hero, so that it misses.
+    game.diveIn = 1000;
+    diver.dive = { x: 100, y: HEIGHT + ENEMY_H };
+    game.heroX = WIDTH - HERO_HALF;
+    step(game, idle);
+    expect(diver.dive).toBeUndefined();
+    expect(game.enemies).toContain(diver);
+    expect(enemyPosition(diver)).toEqual({ x: diver.x, y: diver.y });
+    // Below the Hero line on a dive is not an invasion.
+    expect(game.cause).toBeUndefined();
+  });
+
+  it('does not count as invaded on its way down, and does not fire', () => {
+    const game = quiet(7);
+    const diver = crashing(game);
+    diver.dive = { x: 700, y: HERO_Y };
+    game.enemies = [diver];
+    game.enemyCooldown = 0;
+    step(game, idle);
+    expect(game.cause).toBeUndefined();
+    expect(game.enemyShots).toEqual([]);
+  });
+
+  it('is shot, swept and erodes a shield where it is drawn', () => {
+    for (const strong of [false, true]) {
+      const game = quiet(7);
+      const diver = alone(game, 'diver');
+      diver.dive = { x: 600, y: 300 };
+      game.diveIn = 1000;
+      game.shots = [{ x: 600, y: 320, strong }];
+      expect(typed(run(game, 2 * STEP), 'enemyDestroyed')).toMatchObject([
+        { points: diver.points, x: expect.closeTo(600, -1), y: expect.closeTo(300, -2) },
+      ]);
+      expect(game.enemies).not.toContain(diver);
+    }
+    const game = quiet(7);
+    const diver = alone(game, 'diver');
+    diver.dive = { x: 600, y: 480 };
+    game.diveIn = 1000;
+    game.shields = [{ x: 600, y: 484 }];
+    step(game, idle);
+    expect(game.shields).toEqual([]);
+  });
+});
+
+describe('zig-zag enemy', () => {
+  it('starts in its sway and fires from where it is drawn', () => {
+    const game = quiet(8);
+    const enemy = alone(game, 'zigzag');
+    const before = enemy.off;
+    step(game, idle);
+    expect(Math.abs(enemy.off - before)).toBeLessThan(1);
+    game.enemies = [enemy];
+    game.enemyCooldown = 0;
+    step(game, idle);
+    expect(game.enemyShots[0]!.x).toBeCloseTo(enemyPosition(enemy).x);
+    expect(enemy.off).not.toBe(0);
+  });
+
+  it('sways about its place and is hit where it is drawn', () => {
+    const game = quiet(8);
+    const enemy = alone(game, 'zigzag');
+    const { sway } = gameData.enemyTypes.find((type) => type.id === 'zigzag')!;
+    const offsets: number[] = [];
+    for (let i = 0; i < 180; i++) {
+      step(game, idle);
+      offsets.push(enemyPosition(enemy).x - enemy.x);
+    }
+    expect(Math.max(...offsets)).toBeCloseTo(sway!.width, 0);
+    expect(Math.min(...offsets)).toBeCloseTo(-sway!.width, 0);
+    while (Math.abs(enemy.off) < sway!.width - 1) step(game, idle);
+    game.shields = [];
+    // Beyond the edge of its place, inside the edge of where it is drawn.
+    const x = enemy.x + enemy.off + Math.sign(enemy.off) * 16;
+    game.shots = [{ x, y: enemy.y + 8 }];
+    expect(typed(step(game, idle), 'enemyDestroyed')).toMatchObject([{ points: enemy.points }]);
+  });
+});
+
+describe('bonus Level', () => {
+  it('has a countdown, no shields, no enemy fire and never steps down', () => {
+    const game = createRun(seeded(1), 5);
+    expect(game).toMatchObject({ bonusTime: 15, shields: [] });
+    run(game, BANNER_SECONDS);
+    expect(game.bonusTime).toBe(15);
+    game.bonusIn = game.strongIn = 1000;
+    const { y } = game.enemies[0]!;
+    let turns = 0;
+    let dir = game.dir;
+    for (let i = 0; i < 14 / STEP; i++) {
+      step(game, idle);
+      if (game.dir !== dir) turns++;
+      dir = game.dir;
+    }
+    expect(turns).toBeGreaterThan(0);
+    expect(game.enemies[0]!.y).toBe(y);
+    expect(game.enemyShots).toEqual([]);
+    expect(game.bonusTime).toBeCloseTo(1);
+  });
+
+  it('pays double the Level-clear bonus when cleared in time', () => {
+    const game = quiet(5);
+    game.enemies = [];
+    const bonus = gameData.scoring.bonusClearBonus;
+    expect(bonus).toBe(2 * gameData.scoring.levelClearBonus);
+    expect(step(game, idle)).toEqual([
+      { type: 'levelCleared', level: 5, bonus },
+      { type: 'levelStarted', level: 6 },
+    ]);
+    expect(game).toMatchObject({
+      level: 6,
+      score: bonus,
+      bonusTime: 0,
+      result: { kind: 'bonusCleared', points: bonus },
+    });
+  });
+
+  it('starts the next Level with no bonus when the time is up', () => {
+    const game = quiet(5);
+    expect(run(game, 15 - STEP)).toEqual([]);
+    expect(step(game, idle)).toEqual([
+      { type: 'timeUp', level: 5 },
+      { type: 'levelStarted', level: 6 },
+    ]);
+    expect(game).toMatchObject({ level: 6, score: 0, lives: 3, result: { kind: 'timeUp' } });
+  });
+});
+
+describe('Boss Level', () => {
+  it('gives the later Bosses the higher ranks', () => {
+    expect([20, 30].map((level) => createRun(seeded(1), level).boss!.rank)).toEqual([2, 3]);
+  });
+
+  it('is clipped by the width of a strong shot, and can be destroyed by it', () => {
+    const half = gameData.powerUps.strong.width / 2;
+    const game = quiet(10);
+    game.boss!.cooldown = 1000;
+    game.boss!.hp = 4;
+    const x = game.boss!.x + BOSS_HALF_W + half - 4;
+    game.shots = [{ x, y: BOSS_Y + 12, strong: true }];
+    expect(typed(step(game, idle), 'bossDefeated')).toHaveLength(1);
+  });
+
+  it('has one Boss with full health, shields, no enemies and no Bonus Target', () => {
+    const game = createRun(seeded(1), 10);
+    expect(game.boss).toMatchObject({ x: WIDTH / 2, y: BOSS_Y, hp: 35, maxHp: 35, rank: 1 });
+    expect(game.enemies).toEqual([]);
+    expect(game.shields.length).toBeGreaterThan(0);
+    game.banner = 0;
+    game.invulnerable = 1000;
+    game.bonusIn = STEP;
+    run(game, 2);
+    expect(game.bonus).toBeNull();
+    expect(game.level).toBe(10);
+  });
+
+  it('bounces between the sides', () => {
+    const game = quiet(30);
+    game.invulnerable = 1000;
+    const xs: number[] = [];
+    for (let i = 0; i < 600; i++) {
+      step(game, idle);
+      xs.push(game.boss!.x);
+    }
+    expect(Math.min(...xs)).toBeCloseTo(BOSS_MARGIN, -1);
+    expect(Math.max(...xs)).toBeCloseTo(WIDTH - BOSS_MARGIN, -1);
+  });
+
+  it('takes turns between an aimed fan and a rain every 5 s', () => {
+    const game = quiet(10);
+    game.shields = [];
+    game.heroX = 100;
+    const boss = game.boss!;
+    boss.cooldown = STEP;
+    step(game, idle);
+    expect(game.enemyShots).toHaveLength(3);
+    const [left, middle, right] = game.enemyShots;
+    // Aimed: the middle shot reaches the Hero's line about where the Hero stands.
+    expect(middle!.vx).toBeLessThan(0);
+    const seconds = (HERO_Y - (BOSS_Y + 50)) / middle!.vy!;
+    expect(middle!.x + middle!.vx! * seconds).toBeCloseTo(100, -1);
+    expect(middle!.vx! - left!.vx!).toBeCloseTo(80);
+    expect(right!.vx! - middle!.vx!).toBeCloseTo(80);
+    game.enemyShots = [];
+    Object.assign(boss, { clock: 5, cooldown: STEP });
+    step(game, idle);
+    expect(game.enemyShots).toMatchObject([{ vx: 0, vy: 230 }]);
+    expect(Math.abs(game.enemyShots[0]!.x - boss.x)).toBeLessThanOrEqual(75);
+    expect(boss.cooldown).toBeCloseTo(0.3);
+  });
+
+  it.each([
+    [false, 1],
+    [true, 4],
+  ])('loses health to a hit (strong: %s): %i', (strong, damage) => {
+    const game = quiet(10);
+    const boss = game.boss!;
+    game.shots = [{ x: boss.x + BOSS_HALF_W - 4, y: boss.y + 8, strong }];
+    expect(step(game, idle)).toMatchObject([{ type: 'bossHit' }]);
+    expect(boss.hp).toBe(boss.maxHp - damage);
+    expect(game.shots).toEqual([]);
+  });
+
+  it('pays its bonus when destroyed, with no clear bonus, and starts the next Level', () => {
+    const game = quiet(10);
+    lastHit(game);
+    game.enemyShots = [{ x: game.heroX, y: HERO_Y - 4 }];
+    const events = step(game, idle);
+    expect(events.map((event) => event.type)).toEqual(['bossDefeated', 'levelStarted']);
+    expect(events[0]).toMatchObject({ level: 10, points: 2000 });
+    expect(game).toMatchObject({
+      level: 11,
+      score: 2000,
+      lives: 3,
+      boss: null,
+      shout: SHOUT_SECONDS,
+      result: { kind: 'bossBonus', points: 2000 },
+    });
+  });
+
+  it('completes the Run when the Level 30 Boss is destroyed', () => {
+    const game = quiet(30);
+    lastHit(game);
+    const events = step(game, idle);
+    expect(events.map((event) => event.type)).toEqual(['bossDefeated', 'runEnded']);
+    expect(game).toMatchObject({ cause: 'completed', score: 6000, level: 30 });
+  });
+
+  it('costs the Hero a Life with a shot that hits', () => {
+    const game = quiet(10);
+    game.shields = [];
+    game.enemyShots = [{ x: game.heroX - 2, y: HERO_Y - 4, vx: 100, vy: 230 }];
+    expect(step(game, idle)).toMatchObject([{ type: 'lifeLost', lives: 2 }]);
+  });
+
+  it('has its shots stopped by the Cover Shields', () => {
+    const game = quiet(10);
+    game.shields = [{ x: 100, y: 500 }];
+    game.enemyShots = [{ x: 101, y: 498, vx: 30, vy: 230 }];
+    step(game, idle);
+    expect(game.enemyShots).toEqual([]);
+    expect(game.shields).toEqual([]);
   });
 });

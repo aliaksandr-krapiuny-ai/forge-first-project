@@ -11,7 +11,8 @@
     "every": { "min": 25, "max": 40 },
     "width": 60,
     "fireSeconds": 0.4,
-    "maxShots": 3
+    "maxShots": 3,
+    "bossDamage": 4
   },
   "bonusTarget": {
     "first": { "min": 8, "max": 18 },

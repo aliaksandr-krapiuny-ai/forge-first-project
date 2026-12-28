@@ -69,7 +69,8 @@ export type CueName =
   | 'runEnded'
   | 'bonus'
   | 'pickup'
-  | 'strong';
+  | 'strong'
+  | 'bossDown';
 
 const tone = (
   wave: OscillatorType,
@@ -100,6 +101,7 @@ export const cues: Record<CueName, Cue> = {
   bonus: run('sine', [84, 91, 88, 96], 0.07),
   pickup: run('triangle', [72, 76, 79, 84], 0.06),
   strong: run('sawtooth', [60, 67, 72, 79, 84], 0.07),
+  bossDown: [noise(0.9, 0.4), tone('sawtooth', 220, 30, 0.9, 0.2)],
 };
 
 const cueNames: Record<GameEvent['type'], CueName | null> = {
@@ -112,6 +114,10 @@ const cueNames: Record<GameEvent['type'], CueName | null> = {
   runEnded: 'runEnded',
   bonusHit: 'bonus',
   pickup: 'pickup',
+  bossHit: 'hit',
+  bossDefeated: 'bossDown',
+  // Running out of time is only seen.
+  timeUp: null,
   // A collected Life sounds as a pickup; an earned one is only seen.
   life: null,
 };

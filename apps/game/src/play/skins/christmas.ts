@@ -18,7 +18,11 @@ const colors = {
   armour: '#dbe5ee',
   santaRed: '#e63946',
   sleighRed: '#c1121f',
+  gold: '#ffd166',
 };
+
+/** The big devil of each rank. */
+const bossColors = ['#9d4edd', '#d62828', '#3a0ca3'];
 
 /** From the back row to the front one. */
 const rowColors = [
@@ -30,9 +34,10 @@ const rowColors = [
 ];
 
 /** A devil with horns. */
-function imp(ctx: Ctx, x: number, y: number, color: string, wink: boolean) {
+function imp(ctx: Ctx, x: number, y: number, color: string, wink: boolean, scale = 1) {
   ctx.save();
   ctx.translate(x, y);
+  ctx.scale(scale, scale);
   polygon(ctx, '#ffe2a8', [-14, -6, -16, -18, -6, -11]);
   polygon(ctx, '#ffe2a8', [14, -6, 16, -18, 6, -11]);
   circle(ctx, 0, 0, 14, color);
@@ -57,6 +62,8 @@ export const christmas: Skin = {
   strongName: strings.play.strongNames.christmas,
   spark: '#ffd166',
   bubble: 'rgba(128,237,153,0.3)',
+  bands: ['rgba(20,110,90,0.28)', 'rgba(130,40,110,0.3)'],
+  bossHealth: '#ff6b6b',
 
   background(ctx, time) {
     ctx.fillStyle = colors.sky;
@@ -105,6 +112,21 @@ export const christmas: Skin = {
   shields(ctx, blocks, size) {
     ctx.fillStyle = colors.shield;
     for (const block of blocks) ctx.fillRect(block.x, block.y, size, size);
+  },
+
+  /** A big devil; the later ones carry a trident, and then a crown too. */
+  boss(ctx, { x, y, rank }) {
+    if (rank >= 2) {
+      line(ctx, colors.gold, 4, [x + 62, y + 48, x + 62, y - 40]);
+      line(ctx, colors.gold, 4, [x + 50, y - 46, x + 50, y - 28, x + 74, y - 28, x + 74, y - 46]);
+    }
+    imp(ctx, x, y, bossColors[rank - 1]!, false, 3.6);
+    if (rank >= 3) {
+      polygon(ctx, colors.gold, [
+        x - 22, y - 46, x - 24, y - 72, x - 10, y - 58, x, y - 76,
+        x + 10, y - 58, x + 24, y - 72, x + 22, y - 46,
+      ]);
+    }
   },
 
   /** A party popper; spread, a firework rocket. */

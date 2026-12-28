@@ -103,6 +103,14 @@ export const strings = {
     shouts: { christmas: 'Ho-ho-ho!', valentine: 'Be mine!', defender: 'Hoorah!' },
     strongNames: { christmas: 'Snow Comet', valentine: 'Giant Heart', defender: 'Mega Beam' },
     strongHint: (name: string) => `${name}! Hold Space`,
+    /** Bonus and Boss Levels. */
+    bonusTime: (seconds: number) => `Bonus time ${seconds} s`,
+    bossHealth: 'Boss health',
+    bossIncoming: 'Boss incoming',
+    bonusHint: 'Bonus level — nobody shoots back',
+    bonusCleared: (points: string) => `Bonus level cleared +${points}`,
+    timeUp: "Time's up — no bonus",
+    bossBonus: (points: string) => `Boss bonus +${points}`,
   },
 } as const;
 

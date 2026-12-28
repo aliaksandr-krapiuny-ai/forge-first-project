@@ -10,6 +10,8 @@ import type { Skin } from './skins/types.ts';
 export const SHAKE_SECONDS = 0.3;
 /** How far the playfield may move, in units either way. */
 export const SHAKE = 4;
+export const BOSS_HIT_SHAKE_SECONDS = 0.12;
+export const BOSS_DOWN_SHAKE_SECONDS = 0.5;
 export const MAX_PARTICLES = 160;
 export const LABEL_SECONDS = 1;
 const PARTICLE_SECONDS = 0.5;
@@ -65,6 +67,9 @@ export function createFx(calm = false, random: () => number = Math.random) {
     labels.push({ ...at, text, life: LABEL_SECONDS });
   }
 
+  /** A shorter shake never cuts a longer one off. */
+  const quake = (seconds: number) => (shake = Math.max(shake, seconds));
+
   const nameOf = (kind: Exclude<PowerKind, 'life'>, look: Look) =>
     kind === 'strong' ? look.strongName : strings.play.powerUps[kind];
 
@@ -83,7 +88,7 @@ export function createFx(calm = false, random: () => number = Math.random) {
         case 'pickup': {
           const strong = event.kind === 'strong';
           burst(event.x, event.y, strong ? MANY : SOME, spark);
-          if (strong) shake = SHAKE_SECONDS;
+          if (strong) quake(SHAKE_SECONDS);
           // A collected Life is named by its `life` event.
           if (event.kind !== 'life') label(event.x, event.y, nameOf(event.kind, look));
           break;
@@ -93,7 +98,16 @@ export function createFx(calm = false, random: () => number = Math.random) {
           break;
         case 'lifeLost':
           burst(event.x, event.y, MANY, spark);
-          shake = SHAKE_SECONDS;
+          quake(SHAKE_SECONDS);
+          break;
+        case 'bossHit':
+          burst(event.x, event.y, FEW, spark);
+          quake(BOSS_HIT_SHAKE_SECONDS);
+          break;
+        case 'bossDefeated':
+          burst(event.x, event.y, MANY, spark);
+          label(event.x, event.y, strings.play.bossBonus(event.points.toLocaleString('en-US')));
+          quake(BOSS_DOWN_SHAKE_SECONDS);
           break;
       }
     },

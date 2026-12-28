@@ -43,9 +43,17 @@ function flame(ctx: Ctx, y: number, w: number, h: number, color: string, sway: n
 }
 
 /** Flames on two crossed logs, with angry eyes. */
-function bonfire(ctx: Ctx, x: number, y: number, [outer, inner]: [string, string], time: number) {
+function bonfire(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  [outer, inner]: [string, string],
+  time: number,
+  scale = 1,
+) {
   ctx.save();
   ctx.translate(x, y);
+  ctx.scale(scale, scale);
   const sway = Math.sin(time * 7 + x * 0.05) * 3;
   flame(ctx, 8, 13, 26, outer, sway);
   flame(ctx, 9, 7, 15, inner, -sway * 0.5);
@@ -58,6 +66,13 @@ function bonfire(ctx: Ctx, x: number, y: number, [outer, inner]: [string, string
   ctx.restore();
 }
 
+/** The great bonfire of each rank; the third burns blue. */
+const bossFlames: [string, string][] = [
+  ['#ff5400', '#ffd000'],
+  ['#e5254b', '#ffd000'],
+  ['#4cc9f0', '#e0fbff'],
+];
+
 export const valentine: Skin = {
   id: 'valentine',
   name: strings.play.valentine,
@@ -68,6 +83,8 @@ export const valentine: Skin = {
   strongName: strings.play.strongNames.valentine,
   spark: '#ff8fab',
   bubble: 'rgba(255,194,209,0.35)',
+  bands: ['rgba(255,120,60,0.2)', 'rgba(40,20,120,0.35)'],
+  bossHealth: '#ffaa00',
 
   background(ctx, time) {
     sky(ctx, WIDTH, HEIGHT, colors.skyTop, colors.skyBottom);
@@ -122,6 +139,24 @@ export const valentine: Skin = {
   shields(ctx, blocks, size) {
     ctx.fillStyle = colors.shield;
     for (const block of blocks) ctx.fillRect(block.x, block.y, size, size);
+  },
+
+  /** A great bonfire; then with torches beside it; then a blue pyre on a stone bowl. */
+  boss(ctx, { x, y, rank }, time) {
+    if (rank === 2) {
+      bonfire(ctx, x - 52, y + 14, flames[0]!, time, 1.6);
+      bonfire(ctx, x + 52, y + 14, flames[0]!, time, 1.6);
+    }
+    if (rank >= 3) {
+      for (let i = -2; i <= 2; i++) {
+        ctx.save();
+        ctx.translate(x + i * 24, y + 26);
+        flame(ctx, 0, 16, 70 - Math.abs(i) * 10, '#4361ee', Math.sin(time * 6 + i) * 6);
+        ctx.restore();
+      }
+      polygon(ctx, '#8d99ae', [x - 66, y + 30, x + 66, y + 30, x + 40, y + 50, x - 40, y + 50]);
+    }
+    bonfire(ctx, x, y, bossFlames[rank - 1]!, time, rank >= 3 ? 2.6 : 3.2);
   },
 
   /** A heart; spread, a volley in which each shot trails two smaller hearts. */

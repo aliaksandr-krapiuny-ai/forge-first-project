@@ -2,7 +2,7 @@
  * Lets the end-to-end test read a Run and bring it to a Level clear or Game Over. Installed only in
  * development and test builds: the caller checks, so that a production bundle drops this file.
  */
-import { BONUS_Y, type Game, HERO_Y, type PowerKind } from './rules.ts';
+import { BONUS_Y, type Game, HERO_Y, type PowerKind, STEP } from './rules.ts';
 
 export interface TestHook {
   read: () => {
@@ -14,9 +14,17 @@ export interface TestHook {
     heroX: number;
     shots: number;
     enemies: number;
+    boss: { hp: number; maxHp: number } | null;
+    bonusTime: number;
   };
-  /** The last enemy is gone on the next step. */
+  /** The last enemy is gone on the next step; on a Boss Level the Boss is defeated. */
   clearLevel: () => void;
+  /** A shot that hits the Boss on the next step. */
+  hitBoss: () => void;
+  /** A shot that destroys the Boss on the next step. */
+  defeatBoss: () => void;
+  /** The time of a bonus Level ends on the next step. */
+  expireBonus: () => void;
   /** The last Life is lost on the next step. */
   gameOver: () => void;
   /** A Power-up just above the Hero, collected on the next step. */
@@ -32,9 +40,21 @@ declare global {
 }
 
 export function installTestHook(current: () => Game): () => void {
+  const hitBoss = () => {
+    const game = current();
+    if (!game.boss) return;
+    game.banner = 0;
+    game.shots.push({ x: game.boss.x, y: game.boss.y + 8 });
+  };
+  const defeatBoss = () => {
+    const { boss } = current();
+    if (boss) boss.hp = 1;
+    hitBoss();
+  };
   window.__holidayInvaders = {
     read() {
-      const { level, score, lives, cause, banner, heroX, shots, enemies } = current();
+      const { level, score, lives, cause, banner, heroX, shots, enemies, boss, bonusTime } =
+        current();
       return {
         level,
         score,
@@ -44,12 +64,22 @@ export function installTestHook(current: () => Game): () => void {
         heroX,
         shots: shots.length,
         enemies: enemies.length,
+        boss: boss && { hp: boss.hp, maxHp: boss.maxHp },
+        bonusTime,
       };
     },
     clearLevel() {
       const game = current();
       game.banner = 0;
       game.enemies = [];
+      defeatBoss();
+    },
+    hitBoss,
+    defeatBoss,
+    expireBonus() {
+      const game = current();
+      game.banner = 0;
+      game.bonusTime = STEP;
     },
     gameOver() {
       const game = current();

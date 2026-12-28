@@ -1,4 +1,6 @@
 [
   { "id": "normal", "hits": 1, "pointsFactor": 1 },
-  { "id": "tough", "hits": 2, "pointsFactor": 2 }
+  { "id": "tough", "hits": 2, "pointsFactor": 2 },
+  { "id": "zigzag", "hits": 1, "pointsFactor": 2, "sway": { "width": 14, "rate": 3 } },
+  { "id": "diver", "hits": 1, "pointsFactor": 2, "dive": { "fall": 210, "drift": 110, "first": 4, "every": { "min": 3, "max": 6 } } }
 ]
