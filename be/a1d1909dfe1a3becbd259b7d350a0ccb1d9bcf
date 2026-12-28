@@ -1,0 +1,71 @@
+apps/game/src/play/PlayPage.test.tsx
+  s_3880d094056c71::t_5677c5a9702290 193-290,696-718
+apps/game/src/play/RunScreen.tsx
+  s_3880d094056c71::t_5920f561401aae 10,30,36-41,49-51,66-68,94-97,101-102,196-204,214-215,225,238,244,248-249,273-289
+apps/game/src/play/audio/engine.test.ts
+  s_3880d094056c71::t_0ca0997bcc0d2a 142-143,149-153,158-214
+apps/game/src/play/audio/engine.ts
+  s_3880d094056c71::t_a3f9e4fe1c7a2b 131-133,159-168,176,181
+apps/game/src/play/audio/sounds.ts
+  s_3880d094056c71::t_9457e4dfb12cca 69-72,100-102,105,113-116,120,122-125
+apps/game/src/play/fx.test.ts
+  s_3880d094056c71::t_cee8ee624f9d74 1-130
+apps/game/src/play/fx.ts
+  s_3880d094056c71::t_55184e963b5c5c 1-145
+apps/game/src/play/play.css
+  s_3880d094056c71::t_22548d8b01e3d0 52-96
+apps/game/src/play/render.test.ts
+  s_3880d094056c71::t_f5a0bca97c85b2 3,5,22-29,52-93
+apps/game/src/play/render.ts
+  s_3880d094056c71::t_33c4119bfd401c 2-4,10-16,18-23,30-34,36-43,45-48
+apps/game/src/play/rules.test.ts
+  s_3880d094056c71::t_b012272d90ff3a 6,17-18,207,211,262,300,317-627
+apps/game/src/play/rules.ts
+  s_3880d094056c71::t_eef9eddd72846d 21-24,29-36,47-67,89-95,119-130,145-150,190-191,210-216,253-272,276-321,366-377,381-382,395-396,403,407-457,461-462,475-476,478,489,497-498
+apps/game/src/play/skins/christmas.ts
+  s_3880d094056c71::t_73e7347891784b 4,55-59,110,112-118,123-151
+apps/game/src/play/skins/defender.ts
+  s_3880d094056c71::t_65424078794f0a 4-5,61-65,117,119-124,132-158
+apps/game/src/play/skins/shapes.ts
+  s_3880d094056c71::t_ae8e461afef79c 2-3,60-76
+apps/game/src/play/skins/skins.test.ts
+  s_3880d094056c71::t_c7f03128ed66b6 37-39,42-55,66-75,83-91,94-100,119-121
+apps/game/src/play/skins/types.ts
+  s_3880d094056c71::t_2b94fa6a535298 3,13-20,30,32-35
+apps/game/src/play/skins/valentine.ts
+  s_3880d094056c71::t_2f198b3610af85 5,66-70,127,129-135,140-162
+apps/game/src/play/testHook.ts
+  s_3880d094056c71::t_20ca0d30fb8248 5,22-25,57,60-70
+apps/game/src/play/useGameAudio.ts
+  s_3880d094056c71::t_b9536241497ef7 23-26,40,47-48
+apps/game/src/strings.ts
+  s_3880d094056c71::t_6a7da9118eeb1b 97-105
+e2e/play.spec.ts
+  s_3880d094056c71::t_0c8b4057514a0d 8-9,139-154
+packages/game-data/src/data/powerups.json
+  s_3880d094056c71::t_a70244f8a49020 1-21
+packages/game-data/src/data/scoring.json
+  s_3880d094056c71::t_9afd4aaa3eee41 3-6
+packages/game-data/src/index.test.ts
+  s_3880d094056c71::t_5c8da640523046 36-57
+packages/game-data/src/index.ts
+  s_3880d094056c71::t_75514ed50e4453 4,12
+packages/game-data/src/schema.ts
+  s_3880d094056c71::t_4ae2bfb38a069d 38-75,99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bea1d1909dfe1a3becbd259b7d350a0ccb1d9bcf",
+  "prompts": {},
+  "sessions": {
+    "s_3880d094056c71": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84405eaa-926e-4f51-b529-45006aeda8de",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Kiryl Hlazkou <kiryl.hlazkou@ventionteams.com>"
+    }
+  }
+}
