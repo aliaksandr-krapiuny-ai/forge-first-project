@@ -33,6 +33,28 @@ describe('game data', () => {
     expect(tough!.pointsFactor).toBeGreaterThan(normal!.pointsFactor);
   });
 
+  it('caps the Lives at 5, with an extra one every 10,000 points', () => {
+    expect(gameData.scoring).toMatchObject({
+      maxLives: 5,
+      extraLifeEvery: 10_000,
+      bonusTarget: 300,
+    });
+  });
+
+  it('keeps the Power-up numbers', () => {
+    expect(gameData.powerUps).toMatchObject({
+      dropChance: 0.05,
+      seconds: { rapid: 8, spread: 8, shield: 8 },
+      strong: { seconds: 7 },
+      bonusTarget: { every: { min: 15, max: 25 } },
+    });
+  });
+
+  it('rejects a wait that ends before it begins, and an unknown drop', () => {
+    expect(broken((data) => void (data.powerUps.strong.first.max = 1)).success).toBe(false);
+    expect(broken((data) => void data.powerUps.dropKinds.push('laser')).success).toBe(false);
+  });
+
   it.each([
     ['formation', (data: typeof rawGameData) => void (data.levels[3]!.formation = 'spiral')],
     ['shield layout', (data: typeof rawGameData) => void (data.levels[3]!.shields = 'spiral')],

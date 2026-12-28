@@ -34,10 +34,25 @@ describe.each(skins)('the $id skin', (skin) => {
     expect(skin.name).toBeTruthy();
     expect(skin.startLabel).toBeTruthy();
     expect(skin.sound.music.melody.length).toBeGreaterThan(0);
-    expect(Object.keys(skin.sound.cues)).toHaveLength(7);
+    expect(Object.keys(skin.sound.cues)).toHaveLength(10);
+    expect(skin.shout).toBeTruthy();
+    expect(skin.strongName).toBeTruthy();
   });
 
-  it.each(['background', 'hero', 'enemy', 'armour', 'shields', 'shot', 'enemyShot'] as const)(
+  const PARTS = [
+    'background',
+    'hero',
+    'enemy',
+    'armour',
+    'shields',
+    'shot',
+    'enemyShot',
+    'strongShot',
+    'bonus',
+    'drop',
+  ] as const;
+
+  it.each(PARTS)(
     'draws its %s',
     (part) => {
       const { ctx, calls } = recorder();
@@ -48,7 +63,16 @@ describe.each(skins)('the $id skin', (skin) => {
         enemy: () => [0, 1, 2, 3, 4].forEach((row) => skin.enemy(ctx, { ...at, row }, 3)),
         armour: () => skin.armour(ctx, at.x, at.y),
         shields: () => skin.shields(ctx, [at], 8),
-        shot: () => skin.shot(ctx, at),
+        shot: () => {
+          skin.shot(ctx, at);
+          [-110, 0, 110].forEach((vx) => skin.shot(ctx, { ...at, vx, spread: true }));
+        },
+        strongShot: () => skin.strongShot(ctx, at, 3),
+        bonus: () => skin.bonus(ctx, at.x, at.y),
+        drop: () =>
+          (['rapid', 'spread', 'shield', 'life', 'strong'] as const).forEach((kind) =>
+            skin.drop(ctx, at.x, at.y, kind),
+          ),
         enemyShot: () => skin.enemyShot(ctx, at),
       };
       draw[part]();
@@ -56,9 +80,24 @@ describe.each(skins)('the $id skin', (skin) => {
     },
   );
 
+  it('draws the spread shot unlike the base one', () => {
+    const drawn = (spread: boolean) => {
+      const { ctx, calls, colors } = recorder();
+      skin.shot(ctx, { x: 100, y: 100, vx: 110, spread });
+      return [...calls, ...colors].join();
+    };
+    expect(drawn(true)).not.toBe(drawn(false));
+  });
+
   it('draws a whole Run without error', () => {
     const game = createRun(() => 0, 30);
-    game.shots = [{ x: 1, y: 2 }];
+    game.shots = [
+      { x: 1, y: 2 },
+      { x: 5, y: 2, strong: true },
+    ];
+    game.bonus = { x: 100, dir: 1 };
+    game.drops = [{ x: 9, y: 9, kind: 'strong' }];
+    game.timers.shield = 1;
     game.enemyShots = [{ x: 3, y: 4 }];
     expect(() => render(recorder().ctx, game, skin, 5)).not.toThrow();
   });
@@ -77,6 +116,9 @@ describe('the holidays', () => {
       skins.map((s) => s.name),
       skins.map((s) => s.startLabel),
       skins.map((s) => s.sound.music),
+      skins.map((s) => s.shout),
+      skins.map((s) => s.strongName),
+      skins.map((s) => s.spark),
     ];
     for (const values of perSkin) expect(new Set(values).size).toBe(3);
   });

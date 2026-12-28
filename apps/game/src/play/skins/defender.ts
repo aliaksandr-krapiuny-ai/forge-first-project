@@ -1,8 +1,8 @@
 /** Defender of the Fatherland Day (design row K3.5). */
 import { strings } from '../../strings.ts';
 import { cues, defenderTune } from '../audio/sounds.ts';
-import { HEIGHT, WIDTH } from '../rules.ts';
-import { circle, type Ctx, line, polygon, sky, star } from './shapes.ts';
+import { HEIGHT, HERO_SHOT_SPEED, WIDTH } from '../rules.ts';
+import { circle, type Ctx, letter, line, polygon, powerLook, sky, star } from './shapes.ts';
 import type { Skin } from './types.ts';
 
 /** The `defender-*` colours of the design. */
@@ -58,6 +58,11 @@ export const defender: Skin = {
   name: strings.play.defender,
   startLabel: strings.play.startDefender,
   sound: { music: defenderTune, cues },
+  shout: strings.play.shouts.defender,
+  voicePitch: 0.9,
+  strongName: strings.play.strongNames.defender,
+  spark: '#e9ff70',
+  bubble: 'rgba(76,201,240,0.3)',
 
   background(ctx, time) {
     sky(ctx, WIDTH, HEIGHT, colors.skyTop, colors.skyBottom);
@@ -109,13 +114,46 @@ export const defender: Skin = {
     for (const block of blocks) ctx.fillRect(block.x, block.y, size, size);
   },
 
-  /** A missile with its exhaust. */
+  /** A missile with its exhaust; spread, a laser beam along its line of flight. */
   shot(ctx, s) {
+    if (s.spread) {
+      const lean = (-(s.vx ?? 0) / HERO_SHOT_SPEED) * 24;
+      line(ctx, 'rgba(76,201,240,0.45)', 7, [s.x, s.y - 12, s.x + lean, s.y + 12]);
+      line(ctx, '#e0fbff', 2, [s.x, s.y - 12, s.x + lean, s.y + 12]);
+      return;
+    }
     polygon(ctx, colors.redStar, [s.x, s.y - 12, s.x - 4, s.y - 4, s.x + 4, s.y - 4]);
     ctx.fillStyle = colors.hull;
     ctx.fillRect(s.x - 3, s.y - 4, 6, 12);
     polygon(ctx, colors.redStar, [s.x - 7, s.y + 10, s.x - 3, s.y + 2, s.x + 3, s.y + 2, s.x + 7, s.y + 10]);
     circle(ctx, s.x, s.y + 13, 3, '#ffb703');
+  },
+
+  /** A blue-white beam. */
+  strongShot(ctx, s, time) {
+    const width = 54 + Math.sin(time * 30) * 6;
+    ctx.fillStyle = 'rgba(76,201,240,0.4)';
+    ctx.fillRect(s.x - width / 2, s.y - 30, width, 70);
+    ctx.fillStyle = '#4cc9f0';
+    ctx.fillRect(s.x - 16, s.y - 30, 32, 70);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(s.x - 6, s.y - 30, 12, 70);
+  },
+
+  /** A supply satellite. */
+  bonus(ctx, x, y) {
+    ctx.fillStyle = '#4895ef';
+    ctx.fillRect(x - 24, y - 8, 14, 16);
+    ctx.fillRect(x + 10, y - 8, 14, 16);
+    line(ctx, '#dbe5ee', 2, [x - 12, y, x + 12, y]);
+    circle(ctx, x, y, 9, '#ffd166');
+  },
+
+  /** A supply crate. */
+  drop(ctx, x, y, kind) {
+    const [color, mark] = powerLook[kind];
+    polygon(ctx, color, [x - 6, y - 12, x + 6, y - 12, x + 13, y, x + 6, y + 12, x - 6, y + 12, x - 13, y]);
+    letter(ctx, mark, x, y);
   },
 
   /** A plasma bolt. */

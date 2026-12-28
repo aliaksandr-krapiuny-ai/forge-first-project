@@ -5,6 +5,8 @@ declare const window: {
   __holidayInvaders: {
     read: () => Record<'level' | 'score' | 'lives' | 'banner' | 'heroX' | 'shots', number>;
     gameOver: () => void;
+    placeDrop: (kind: 'rapid') => void;
+    placeBonus: () => void;
   };
 };
 
@@ -133,4 +135,20 @@ test('the holiday choice and the mute', async ({ page }) => {
   await page.keyboard.press('m');
   await expect(page.getByRole('button', { name: 'Sound on (M)' })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('a pickup counts down, and the Bonus Target pays 300', async ({ page }) => {
+  await page.goto('/play');
+  await page.getByLabel('Your nickname').fill('Ann');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Start Christmas run' }).click();
+  await expect(page.getByLabel('game area')).toBeVisible();
+
+  await page.evaluate(() => window.__holidayInvaders!.placeDrop('rapid'));
+  await expect(page.getByText('Rapid fire 8 s')).toBeVisible();
+  // Any later value: a slow machine may miss a single second.
+  await expect(page.getByText(/Rapid fire [1-7] s/)).toBeVisible();
+
+  await page.evaluate(() => window.__holidayInvaders!.placeBonus());
+  await expect(page.getByText('Level 1 · Score 300')).toBeVisible();
 });

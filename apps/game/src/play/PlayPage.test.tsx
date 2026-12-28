@@ -190,6 +190,104 @@ describe('a Run', () => {
   });
 });
 
+describe('Power-ups and Bonus Target', () => {
+  const chip = (value: string) => screen.queryByText(value);
+  const drop = (kind: 'rapid' | 'shield' | 'strong') => {
+    window.__holidayInvaders!.placeDrop(kind);
+    play(0.1);
+  };
+
+  it('counts a chip down in whole seconds, stands still in a pause and hides it at 0', () => {
+    startRun();
+    expect(document.querySelector('.play-chip')).toBeNull();
+    drop('rapid');
+    expect(chip('Rapid fire 8 s')).toBeTruthy();
+    play(1);
+    expect(chip('Rapid fire 7 s')).toBeTruthy();
+    key('KeyP');
+    play(3);
+    key('KeyP');
+    expect(chip('Rapid fire 7 s')).toBeTruthy();
+    play(7);
+    expect(document.querySelector('.play-chip')).toBeNull();
+  });
+
+  it('shouts for the strong weapon and names it, for about 2 s', () => {
+    startRun();
+    drop('strong');
+    expect(screen.getByText(text.shouts.christmas)).toBeTruthy();
+    expect(screen.getByText(text.strongHint('Snow Comet'))).toBeTruthy();
+    expect(chip('Snow Comet 7 s')).toBeTruthy();
+    expect(document.querySelector('.play-chip-strong')).not.toBeNull();
+    play(2);
+    expect(screen.queryByText(text.shouts.christmas)).toBeNull();
+  });
+
+  it('adds 300 to the Score in the HUD for the Bonus Target', () => {
+    startRun();
+    window.__holidayInvaders!.placeBonus();
+    play(0.1);
+    expect(state().score).toBe(300);
+    expect(screen.getByText(`${text.level} 1 · ${text.score} 300`)).toBeTruthy();
+  });
+
+  it('starts a Retry with no chip and no shout', () => {
+    startRun();
+    drop('strong');
+    window.__holidayInvaders!.gameOver();
+    play(0.1);
+    expect(document.querySelector('.play-chip')).toBeNull();
+    expect(screen.queryByText(text.shouts.christmas)).toBeNull();
+    fireEvent.click(button(strings.retry));
+    play(0.1);
+    expect(document.querySelector('.play-chip')).toBeNull();
+    expect(screen.queryByText(text.shouts.christmas)).toBeNull();
+  });
+});
+
+describe('effects in a Run', () => {
+  /** A canvas that only remembers what was written and how far the field was moved. */
+  function record(calm: boolean) {
+    window.matchMedia = vi.fn((query: string) => ({
+      matches: calm && query.includes('reduced-motion'),
+    })) as unknown as typeof window.matchMedia;
+    const written: string[] = [];
+    const moves: number[] = [];
+    const gradient = { addColorStop: () => {} };
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (target, name: string) =>
+        name in target
+          ? target[name]
+          : (...args: unknown[]) => {
+              if (name === 'fillText') written.push(args[0] as string);
+              if (name === 'translate') moves.push(Math.abs(args[0] as number));
+              return gradient;
+            },
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as never);
+    return { written, moves };
+  }
+
+  it.each([
+    [false, 4],
+    [true, 1],
+  ])('writes the labels and shakes; reduced motion %s moves at most %i', (calm, reach) => {
+    const { written, moves } = record(calm);
+    vi.spyOn(Math, 'random').mockReturnValue(0.999);
+    startRun();
+    window.__holidayInvaders!.placeBonus();
+    play(0.1);
+    expect(written).toContain('+300');
+    moves.length = 0;
+    window.__holidayInvaders!.gameOver();
+    play(0.1);
+    // The skins translate by whole places; the shake is the only small move.
+    const shaken = moves.filter((move) => move > 0 && move <= 4);
+    expect(Math.max(...shaken)).toBeGreaterThan(reach / 2);
+    expect(Math.max(...shaken)).toBeLessThanOrEqual(reach);
+  });
+});
+
 describe('keys and timing', () => {
   it.each([
     ['KeyA', -1],
@@ -593,6 +691,29 @@ describe('sound', () => {
     fireEvent.click(button(strings.retry));
     play(0.1);
     expect(music()).toBe(true);
+  });
+
+  it('speaks the shout for the strong weapon and a Level clear, and cuts it on pause', () => {
+    const synth = { speak: vi.fn(), cancel: vi.fn() };
+    vi.stubGlobal('speechSynthesis', synth);
+    vi.stubGlobal('SpeechSynthesisUtterance', function Utterance(this: object, words: string) {
+      Object.assign(this, { text: words });
+    });
+    startRun();
+    fireEvent.pointerUp(document.body);
+    window.__holidayInvaders!.placeDrop('strong');
+    play(0.1);
+    window.__holidayInvaders!.clearLevel();
+    play(0.1);
+    expect(synth.speak.mock.calls.map(([spoken]) => spoken.text)).toEqual([
+      text.shouts.christmas,
+      text.shouts.christmas,
+    ]);
+    // The hint belongs to the pickup, not to the Level clear.
+    expect(screen.queryByText(text.strongHint('Snow Comet'))).toBeNull();
+    synth.cancel.mockClear();
+    key('KeyP');
+    expect(synth.cancel).toHaveBeenCalled();
   });
 
   it('clears the music timer and closes the context when the page goes', () => {

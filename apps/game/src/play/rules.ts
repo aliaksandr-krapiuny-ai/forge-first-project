@@ -18,11 +18,22 @@ export const MAX_HERO_SHOTS = 2;
 export const FIRE_SECONDS = 0.3;
 export const INVULNERABLE_SECONDS = 2;
 export const BANNER_SECONDS = 2;
+export const SHOUT_SECONDS = 2;
+export const BONUS_Y = 40;
+export const HERO_SHOT_SPEED = 520;
+export const MAX_LIVES = gameData.scoring.maxLives;
 
 const HERO_SPEED = 320;
-const SHOT_SPEED = 520;
 const ENEMY_SHOT_SPEED = 220;
 const SHIELD_Y = 480;
+/** Half the size of a Bonus Target, and how far outside the field it starts and leaves. */
+const BONUS_HALF_W = 24;
+const BONUS_HALF_H = 16;
+const BONUS_START = 20;
+const BONUS_GONE = 30;
+/** The strong weapon's drop comes from near the top, away from the sides. */
+const STRONG_DROP_Y = 60;
+const STRONG_DROP_MARGIN = 100;
 
 export interface Input {
   left: boolean;
@@ -33,6 +44,27 @@ export interface Input {
 export interface Shot {
   x: number;
   y: number;
+  /** Sideways speed, of a spread shot. */
+  vx?: number;
+  /** Fired by the spread-shot Power-up. */
+  spread?: boolean;
+  /** The strong weapon: wide, and nothing on the field stops it. */
+  strong?: boolean;
+}
+
+export type TimedKind = 'rapid' | 'spread' | 'shield' | 'strong';
+export type PowerKind = TimedKind | 'life';
+
+/** A Power-up on its way down. */
+export interface Drop {
+  x: number;
+  y: number;
+  kind: PowerKind;
+}
+
+export interface BonusTarget {
+  x: number;
+  dir: 1 | -1;
 }
 
 export interface Enemy {
@@ -54,9 +86,13 @@ export type EndCause = 'lives' | 'invaded' | 'completed';
 
 export type GameEvent =
   | { type: 'fire' }
-  | { type: 'enemyHit' }
-  | { type: 'enemyDestroyed'; points: number }
-  | { type: 'lifeLost'; lives: number }
+  | { type: 'enemyHit'; x: number; y: number }
+  | { type: 'enemyDestroyed'; points: number; x: number; y: number }
+  | { type: 'bonusHit'; points: number; x: number; y: number }
+  | { type: 'pickup'; kind: PowerKind; x: number; y: number }
+  /** An extra Life was earned or collected; `full` when there was no room for it. */
+  | { type: 'life'; lives: number; full: boolean; x: number; y: number }
+  | { type: 'lifeLost'; lives: number; x: number; y: number }
   | { type: 'levelCleared'; level: number; bonus: number }
   | { type: 'levelStarted'; level: number }
   | { type: 'runEnded'; cause: EndCause; score: number };
@@ -80,6 +116,18 @@ export interface Game {
   dir: 1 | -1;
   enemyCooldown: number;
   shields: Block[];
+  /** The Score that earns the next extra Life. */
+  nextLifeAt: number;
+  bonus: BonusTarget | null;
+  /** Seconds until the next Bonus Target, counted while none is on the field. */
+  bonusIn: number;
+  drops: Drop[];
+  /** Seconds left of each timed Power-up; 0 is off. */
+  timers: Record<TimedKind, number>;
+  /** Seconds until the next strong-weapon drop, counted while that weapon is off. */
+  strongIn: number;
+  /** Seconds the holiday shout still shows. */
+  shout: number;
   random: () => number;
 }
 
@@ -93,6 +141,12 @@ const byId = <T extends { id: string }>(list: T[], id: string) =>
   list.find((entry) => entry.id === id)!;
 
 const levelEntry = (level: number) => gameData.levels[level - 1]!;
+
+/** One step less, ending at exactly 0: a rounding error adds no step. */
+const countDown = (seconds: number) => (seconds - STEP < STEP / 2 ? 0 : seconds - STEP);
+
+const wait = (random: () => number, { min, max }: { min: number; max: number }) =>
+  min + random() * (max - min);
 
 function buildShields(level: number): Block[] {
   const layout = byId(gameData.shieldLayouts, levelEntry(level).shields);
@@ -133,6 +187,8 @@ export function loadLevel(game: Game, level: number): void {
   game.dir = 1;
   game.enemyCooldown = 1;
   game.shields = buildShields(level);
+  game.bonus = null;
+  game.bonusIn = wait(game.random, gameData.powerUps.bonusTarget.first);
 }
 
 export function createRun(random: () => number, startLevel: unknown = 1): Game {
@@ -151,6 +207,13 @@ export function createRun(random: () => number, startLevel: unknown = 1): Game {
     dir: 1,
     enemyCooldown: 0,
     shields: [],
+    nextLifeAt: gameData.scoring.extraLifeEvery,
+    bonus: null,
+    bonusIn: 0,
+    drops: [],
+    timers: { rapid: 0, spread: 0, shield: 0, strong: 0 },
+    strongIn: wait(random, gameData.powerUps.strong.first),
+    shout: 0,
     random,
   };
   loadLevel(game, clampLevel(startLevel));
@@ -187,10 +250,73 @@ function hitsShield(game: Game, shot: Shot, fromY: number): boolean {
 }
 
 function fire(game: Game, events: GameEvent[]) {
-  if (game.cooldown > 0 || game.shots.length >= MAX_HERO_SHOTS) return;
-  game.cooldown = FIRE_SECONDS;
-  game.shots.push({ x: game.heroX, y: HERO_Y - 24 });
+  if (game.cooldown > 0) return;
+  const { rapid, spread, strong } = gameData.powerUps;
+  const { timers, heroX: x } = game;
+  // Each weapon counts only its own shots, so that a pickup never holds the other one up.
+  const inFlight = game.shots.filter((s) => !s.strong === !(timers.strong > 0)).length;
+  if (timers.strong > 0) {
+    if (inFlight >= strong.maxShots) return;
+    game.cooldown = strong.fireSeconds;
+    game.shots.push({ x, y: HERO_Y - 40, strong: true });
+  } else {
+    const fan = timers.spread > 0 ? [-spread.drift, 0, spread.drift] : undefined;
+    const most = timers.rapid > 0 ? rapid.maxShots : MAX_HERO_SHOTS;
+    // A whole volley has to fit under the cap.
+    const volley = fan?.length ?? 1;
+    if (inFlight + volley > most * volley) return;
+    game.cooldown = timers.rapid > 0 ? rapid.fireSeconds : FIRE_SECONDS;
+    const y = HERO_Y - 24;
+    if (fan) for (const vx of fan) game.shots.push({ x, y, vx, spread: true });
+    else game.shots.push({ x, y });
+  }
   events.push({ type: 'fire' });
+}
+
+/** Gives a Life if there is room for it, and says which of the two happened. */
+function awardLife(game: Game, events: GameEvent[]) {
+  const full = game.lives >= MAX_LIVES;
+  if (!full) game.lives += 1;
+  events.push({ type: 'life', lives: game.lives, full, x: game.heroX, y: HERO_Y - 30 });
+}
+
+function addScore(game: Game, points: number, events: GameEvent[]) {
+  game.score += points;
+  while (game.score >= game.nextLifeAt) {
+    game.nextLifeAt += gameData.scoring.extraLifeEvery;
+    awardLife(game, events);
+  }
+}
+
+function destroy(game: Game, enemy: Enemy, events: GameEvent[]) {
+  const { x, y, points } = enemy;
+  game.enemies.splice(game.enemies.indexOf(enemy), 1);
+  events.push({ type: 'enemyDestroyed', points, x, y });
+  addScore(game, points, events);
+  const { dropChance, dropKinds } = gameData.powerUps;
+  if (game.random() < dropChance) {
+    const kind = dropKinds[Math.floor(game.random() * dropKinds.length)]!;
+    game.drops.push({ x, y, kind });
+  }
+}
+
+const hitsBonus = (game: Game, shot: Shot, halfW = 0) =>
+  game.bonus !== null && hits(shot, game.bonus.x, BONUS_Y, BONUS_HALF_W + halfW, BONUS_HALF_H);
+
+function takeBonus(game: Game, events: GameEvent[]) {
+  const points = gameData.scoring.bonusTarget;
+  events.push({ type: 'bonusHit', points, x: game.bonus!.x, y: BONUS_Y });
+  game.bonus = null;
+  addScore(game, points, events);
+}
+
+/** A strong shot clears the enemy fire and every enemy in its path; shields let it through. */
+function sweep(game: Game, shot: Shot, events: GameEvent[]) {
+  const half = gameData.powerUps.strong.width / 2;
+  game.enemyShots = game.enemyShots.filter((s) => !hits(s, shot.x, shot.y, half + 4, 20));
+  if (hitsBonus(game, shot, half)) takeBonus(game, events);
+  const met = game.enemies.filter((e) => hits(shot, e.x, e.y, ENEMY_W / 2 + half, ENEMY_H / 2));
+  for (const enemy of met) destroy(game, enemy, events);
 }
 
 /** The share of the Formation already destroyed. */
@@ -237,18 +363,23 @@ function enemyFire(game: Game) {
 function moveHeroShots(game: Game, events: GameEvent[]) {
   game.shots = game.shots.filter((shot) => {
     const fromY = shot.y;
-    shot.y -= SHOT_SPEED * STEP;
-    if (shot.y < 0 || hitsShield(game, shot, fromY)) return false;
+    shot.y -= HERO_SHOT_SPEED * STEP;
+    shot.x += (shot.vx ?? 0) * STEP;
+    if (shot.y < 0 || shot.x < 0 || shot.x > WIDTH) return false;
+    if (shot.strong) {
+      sweep(game, shot, events);
+      return true;
+    }
+    if (hitsShield(game, shot, fromY)) return false;
+    if (hitsBonus(game, shot)) {
+      takeBonus(game, events);
+      return false;
+    }
     const enemy = game.enemies.find((e) => hits(shot, e.x, e.y, ENEMY_W / 2, ENEMY_H / 2));
     if (!enemy) return true;
     enemy.hp -= 1;
-    if (enemy.hp > 0) {
-      events.push({ type: 'enemyHit' });
-    } else {
-      game.enemies.splice(game.enemies.indexOf(enemy), 1);
-      game.score += enemy.points;
-      events.push({ type: 'enemyDestroyed', points: enemy.points });
-    }
+    if (enemy.hp > 0) events.push({ type: 'enemyHit', x: shot.x, y: shot.y });
+    else destroy(game, enemy, events);
     return false;
   });
 }
@@ -261,22 +392,74 @@ function moveEnemyShots(game: Game, events: GameEvent[]) {
   });
   const hit = game.enemyShots.find((s) => hits(s, game.heroX, HERO_Y, HERO_HALF, 14));
   if (!hit) return;
-  // An invulnerable Hero swallows the shot.
-  if (game.invulnerable > 0) {
+  // An invulnerable or shielded Hero swallows the shot.
+  if (game.invulnerable > 0 || game.timers.shield > 0) {
     game.enemyShots = game.enemyShots.filter((s) => s !== hit);
     return;
   }
   game.lives -= 1;
   game.enemyShots = [];
   game.invulnerable = INVULNERABLE_SECONDS;
-  events.push({ type: 'lifeLost', lives: game.lives });
+  events.push({ type: 'lifeLost', lives: game.lives, x: game.heroX, y: HERO_Y });
   if (game.lives <= 0) end(game, 'lives', events);
+}
+
+function moveBonusTarget(game: Game) {
+  const { every, speed } = gameData.powerUps.bonusTarget;
+  if (game.bonus) {
+    game.bonus.x += game.bonus.dir * speed * STEP;
+    if (game.bonus.x < -BONUS_GONE || game.bonus.x > WIDTH + BONUS_GONE) game.bonus = null;
+    return;
+  }
+  game.bonusIn -= STEP;
+  if (game.bonusIn > 0) return;
+  const dir = game.random() < 0.5 ? 1 : -1;
+  game.bonus = { x: dir === 1 ? -BONUS_START : WIDTH + BONUS_START, dir };
+  game.bonusIn = wait(game.random, every);
+}
+
+/** Runs down the Power-ups and drops the strong weapon from time to time. */
+function tickPowerUps(game: Game) {
+  const { timers } = game;
+  for (const kind of Object.keys(timers) as TimedKind[]) timers[kind] = countDown(timers[kind]);
+  if (timers.strong > 0) return;
+  game.strongIn -= STEP;
+  if (game.strongIn > 0) return;
+  game.strongIn = wait(game.random, gameData.powerUps.strong.every);
+  const x = STRONG_DROP_MARGIN + game.random() * (WIDTH - 2 * STRONG_DROP_MARGIN);
+  game.drops.push({ x, y: STRONG_DROP_Y, kind: 'strong' });
+}
+
+function collect(game: Game, kind: PowerKind, events: GameEvent[]) {
+  events.push({ type: 'pickup', kind, x: game.heroX, y: HERO_Y - 30 });
+  if (kind === 'life') {
+    awardLife(game, events);
+  } else if (kind === 'strong') {
+    game.timers.strong = gameData.powerUps.strong.seconds;
+    game.cooldown = 0;
+    game.shout = SHOUT_SECONDS;
+  } else {
+    // A repeat pickup starts the time again.
+    game.timers[kind] = gameData.powerUps.seconds[kind];
+  }
+}
+
+/** A drop is collected by touching it and lost below the field. */
+function moveDrops(game: Game, events: GameEvent[]) {
+  game.drops = game.drops.filter((drop) => {
+    drop.y += gameData.powerUps.fallSpeed * STEP;
+    const touched =
+      Math.abs(drop.x - game.heroX) <= HERO_HALF + 8 && Math.abs(drop.y - HERO_Y) <= 20;
+    if (touched) collect(game, drop.kind, events);
+    return !touched && drop.y < HEIGHT;
+  });
 }
 
 function clearLevel(game: Game, events: GameEvent[]) {
   const bonus = gameData.scoring.levelClearBonus;
-  game.score += bonus;
   events.push({ type: 'levelCleared', level: game.level, bonus });
+  addScore(game, bonus, events);
+  game.shout = SHOUT_SECONDS;
   if (game.level >= LAST_LEVEL) {
     end(game, 'completed', events);
     return;
@@ -289,9 +472,10 @@ function clearLevel(game: Game, events: GameEvent[]) {
 export function step(game: Game, input: Input): GameEvent[] {
   const events: GameEvent[] = [];
   if (game.cause) return events;
+  // The shout is only show: it runs out under the interstitial too.
+  game.shout = countDown(game.shout);
   if (game.banner > 0) {
-    // Counted in steps, so that a rounding error adds none.
-    game.banner = game.banner - STEP < STEP / 2 ? 0 : game.banner - STEP;
+    game.banner = countDown(game.banner);
     return events;
   }
 
@@ -302,6 +486,7 @@ export function step(game: Game, input: Input): GameEvent[] {
   );
   game.invulnerable = Math.max(0, game.invulnerable - STEP);
   game.cooldown = Math.max(0, game.cooldown - STEP);
+  tickPowerUps(game);
   if (input.fire) fire(game, events);
 
   if (game.enemies.length > 0) {
@@ -309,6 +494,8 @@ export function step(game: Game, input: Input): GameEvent[] {
     if (game.cause) return events;
     enemyFire(game);
   }
+  moveBonusTarget(game);
+  moveDrops(game, events);
   moveHeroShots(game, events);
   moveEnemyShots(game, events);
   if (!game.cause && game.enemies.length === 0) clearLevel(game, events);

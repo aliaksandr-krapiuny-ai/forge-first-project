@@ -49,6 +49,51 @@
   margin: 0;
 }
 
+/* Above the Formation, far from the Hero line. */
+.play-chips {
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  display: flex;
+  gap: var(--spacing-1);
+  pointer-events: none;
+}
+
+.play-chip {
+  padding: 0 var(--spacing-1);
+  background: var(--color-surface-raised);
+  border: 1px solid transparent;
+  border-radius: var(--rounded-md);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.play-chip-strong {
+  border-color: var(--color-accent);
+}
+
+/* In the gap above the Cover Shields: they begin at 80% of the height. */
+.play-shout {
+  position: absolute;
+  top: 70%;
+  left: 0;
+  right: 0;
+  transform: translateY(-50%);
+  color: var(--color-accent);
+  font: 700 40px/1.2 system-ui, sans-serif;
+  text-align: center;
+  text-shadow:
+    -2px -2px 0 var(--color-surface-base),
+    2px -2px 0 var(--color-surface-base),
+    -2px 2px 0 var(--color-surface-base),
+    2px 2px 0 var(--color-surface-base);
+  pointer-events: none;
+}
+
+.play-shout-hint {
+  font-size: 18px;
+}
+
 .play-keys {
   color: var(--color-text-muted);
   text-align: center;

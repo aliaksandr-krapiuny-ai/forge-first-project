@@ -1,7 +1,7 @@
 import { strings } from '../../strings.ts';
 import { christmasTune, cues } from '../audio/sounds.ts';
 import { HEIGHT, WIDTH } from '../rules.ts';
-import { circle, type Ctx, polygon } from './shapes.ts';
+import { circle, type Ctx, letter, line, polygon, powerLook, star } from './shapes.ts';
 import type { Skin } from './types.ts';
 
 /** The `game-*` colours of the design. */
@@ -52,6 +52,11 @@ export const christmas: Skin = {
   name: strings.play.christmas,
   startLabel: strings.play.startChristmas,
   sound: { music: christmasTune, cues },
+  shout: strings.play.shouts.christmas,
+  voicePitch: 0.4,
+  strongName: strings.play.strongNames.christmas,
+  spark: '#ffd166',
+  bubble: 'rgba(128,237,153,0.3)',
 
   background(ctx, time) {
     ctx.fillStyle = colors.sky;
@@ -102,10 +107,46 @@ export const christmas: Skin = {
     for (const block of blocks) ctx.fillRect(block.x, block.y, size, size);
   },
 
-  /** A party popper. */
+  /** A party popper; spread, a firework rocket. */
   shot(ctx, s) {
+    if (s.spread) {
+      const vx = s.vx ?? 0;
+      line(ctx, 'rgba(255,209,102,0.6)', 2, [s.x, s.y + 2, s.x - vx * 0.03, s.y + 18]);
+      star(ctx, s.x, s.y, 8, vx < 0 ? '#4cc9f0' : vx > 0 ? '#80ed99' : '#ff6b9a');
+      circle(ctx, s.x, s.y, 2, '#fff');
+      return;
+    }
     polygon(ctx, colors.popper, [s.x, s.y - 9, s.x - 5, s.y + 6, s.x + 5, s.y + 6]);
     circle(ctx, s.x, s.y + 10, 2, '#ff6b9a');
+  },
+
+  /** A snow comet. */
+  strongShot(ctx, s, time) {
+    circle(ctx, s.x, s.y + 34, 12, 'rgba(200,230,255,0.3)');
+    circle(ctx, s.x, s.y + 18, 20, 'rgba(200,230,255,0.5)');
+    circle(ctx, s.x, s.y, 28, '#e8f4ff');
+    for (let i = 0; i < 6; i++) {
+      const a = time * 6 + (i * Math.PI) / 3;
+      line(ctx, '#4cc9f0', 3, [s.x, s.y, s.x + Math.cos(a) * 24, s.y + Math.sin(a) * 24]);
+    }
+  },
+
+  /** A gift. */
+  bonus(ctx, x, y) {
+    ctx.fillStyle = '#4361ee';
+    ctx.fillRect(x - 18, y - 12, 36, 24);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(x - 2, y - 12, 4, 24);
+    ctx.fillRect(x - 18, y - 2, 36, 4);
+  },
+
+  /** A tree bauble. */
+  drop(ctx, x, y, kind) {
+    const [color, mark] = powerLook[kind];
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(x - 3, y - 15, 6, 5);
+    circle(ctx, x, y, 11, color);
+    letter(ctx, mark, x, y);
   },
 
   /** A lump of coal. */

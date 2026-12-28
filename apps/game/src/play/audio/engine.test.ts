@@ -139,12 +139,76 @@ describe('sounds', () => {
     ['levelCleared', 'levelCleared'],
     ['levelStarted', 'levelStarted'],
     ['runEnded', 'runEnded'],
+    ['bonusHit', 'bonus'],
+    ['pickup', 'pickup'],
   ] as const)('sounds the event %s with the cue %s', (type, name) => {
     expect(cueOf({ type } as GameEvent)).toBe(name);
     expect(cues[name].length).toBeGreaterThan(0);
   });
 
+  it('has its own cue for the strong weapon, and none for an earned Life', () => {
+    expect(cueOf({ type: 'pickup', kind: 'strong', x: 0, y: 0 })).toBe('strong');
+    expect(cueOf({ type: 'life', lives: 4, full: false, x: 0, y: 0 })).toBeNull();
+  });
+
   it('has no game-over cue for a completed Run', () => {
     expect(cueOf({ type: 'runEnded', cause: 'completed', score: 0 })).toBeNull();
+  });
+});
+
+describe('spoken shout', () => {
+  const speech = { speak: vi.fn(), cancel: vi.fn() };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal('speechSynthesis', speech);
+    vi.stubGlobal(
+      'SpeechSynthesisUtterance',
+      class {
+        text: string;
+        constructor(text: string) {
+          this.text = text;
+        }
+      },
+    );
+  });
+  afterEach(() => void vi.unstubAllGlobals());
+
+  const unlocked = (settings = on) => {
+    const engine = createEngine(settings, fakeAudio().make);
+    engine.unlock();
+    return engine;
+  };
+
+  it('is said in English at the pitch of the holiday', () => {
+    unlocked().say('Ho-ho-ho!', 0.4);
+    expect(speech.speak).toHaveBeenCalledWith(
+      expect.objectContaining({ text: 'Ho-ho-ho!', pitch: 0.4, lang: 'en-US' }),
+    );
+  });
+
+  it('is not said before a gesture, when muted or with the effects off', () => {
+    createEngine(on, fakeAudio().make).say('a', 1);
+    unlocked({ ...on, muted: true }).say('a', 1);
+    unlocked({ ...on, effects: false }).say('a', 1);
+    expect(speech.speak).not.toHaveBeenCalled();
+  });
+
+  it.each([{ muted: true }, { effects: false }])('is cut off by %o', (change) => {
+    const engine = unlocked();
+    engine.say('a', 1);
+    speech.cancel.mockClear();
+    engine.apply({ ...on, ...change });
+    expect(speech.cancel).toHaveBeenCalled();
+  });
+
+  it('is cut off by hush, and a browser without speech is left alone', () => {
+    const engine = unlocked();
+    engine.hush();
+    expect(speech.cancel).toHaveBeenCalled();
+    vi.stubGlobal('speechSynthesis', undefined);
+    expect(() => {
+      engine.say('a', 1);
+      engine.hush();
+    }).not.toThrow();
   });
 });

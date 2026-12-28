@@ -1,4 +1,6 @@
 /** Canvas helpers of the skins. */
+import type { PowerKind } from '../rules.ts';
+
 export type Ctx = CanvasRenderingContext2D;
 
 export function circle(ctx: Ctx, x: number, y: number, r: number, color: string) {
@@ -54,4 +56,21 @@ export function sky(ctx: Ctx, width: number, height: number, top: string, bottom
   gradient.addColorStop(1, bottom);
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, width, height);
+}
+
+/** The `pickup-*` colour and the mark of each Power-up, the same in every holiday. */
+export const powerLook: Record<PowerKind, [color: string, mark: string]> = {
+  rapid: ['#ff9f1c', 'R'],
+  spread: ['#4cc9f0', 'S'],
+  shield: ['#80ed99', 'D'],
+  life: ['#ff6b9a', '♥'],
+  strong: ['#ffffff', '★'],
+};
+
+/** The mark on a drop. */
+export function letter(ctx: Ctx, value: string, x: number, y: number) {
+  ctx.fillStyle = '#0b1026';
+  ctx.font = '700 14px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(value, x, y + 5);
 }

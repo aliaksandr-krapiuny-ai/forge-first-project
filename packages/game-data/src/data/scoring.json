@@ -1,4 +1,7 @@
 {
   "rowPoints": [30, 20, 20, 10, 10],
-  "levelClearBonus": 500
+  "levelClearBonus": 500,
+  "bonusTarget": 300,
+  "extraLifeEvery": 10000,
+  "maxLives": 5
 }
