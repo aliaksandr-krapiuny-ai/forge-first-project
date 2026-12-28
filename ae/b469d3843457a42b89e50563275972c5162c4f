@@ -1,0 +1,49 @@
+apps/game/src/play/PlayPage.test.tsx
+  s_3880d094056c71::t_9b1a0b725fb88c 1-2,5-10,17,26,37-40,47-63,70-71,74
+apps/game/src/play/PlayPage.tsx
+  s_3880d094056c71::t_2c77377e55c92b 7-8,20,34-35,49-55,61-72,92-94,102-103,123-125,132,147-156,158-171,226-254,259-283,291-298,344-345,347
+apps/game/src/play/audio.test.ts
+  s_3880d094056c71::t_6a4c977c682c09 8-9,11,13,18,37
+apps/game/src/play/audio.ts
+  s_3880d094056c71::t_ee47f81d4fad20 11,15,17,155-156,208,216-227,237
+apps/game/src/play/draw.ts
+  s_3880d094056c71::t_9d823a4bc56087 5-7,12,14-15,18,21,45,48-79,82,88-90,93,102,104-108,112-113,118,120,122-128,142-147
+apps/game/src/play/fx.ts
+  s_3880d094056c71::t_250e1dbfee4deb 1-71
+apps/game/src/play/game.test.ts
+  s_3880d094056c71::t_882e232bae9737 3,7,12-13,66,146-228
+apps/game/src/play/game.ts
+  s_3880d094056c71::t_28d9fe640c9d2d 16-20,26-49,61,76-77,85-90,130-140,149-177,227-233,238,268-295,307-310,320-330,363,376-382,401-402,423,429-504,532-534,536,539-540,543-550,573,582-587,594-595,615-621,628-635
+apps/game/src/play/play.css
+  s_3880d094056c71::t_225f6db1c5ce4f 22-23,31-32,41-104,155,162-165
+apps/game/src/play/results.test.ts
+  s_3880d094056c71::t_bcf180b16b3352 1-23
+apps/game/src/play/results.ts
+  s_3880d094056c71::t_02eb12a9695ea1 1-50
+apps/game/src/play/skins/christmas.ts
+  s_3880d094056c71::t_6536a4eb1aa237 47-60
+apps/game/src/play/skins/defender.ts
+  s_3880d094056c71::t_63f01153303ff3 54-67
+apps/game/src/play/skins/shapes.ts
+  s_3880d094056c71::t_6e6f0cddfe8069 16-20,89
+apps/game/src/play/skins/valentine.ts
+  s_3880d094056c71::t_60e3d80a1a9919 65-75
+apps/game/src/strings.ts
+  s_3880d094056c71::t_8bd0e6838caf3d 56-63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "aeb469d3843457a42b89e50563275972c5162c4f",
+  "prompts": {},
+  "sessions": {
+    "s_3880d094056c71": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84405eaa-926e-4f51-b529-45006aeda8de",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Kiryl Hlazkou <kiryl.hlazkou@ventionteams.com>"
+    }
+  }
+}
