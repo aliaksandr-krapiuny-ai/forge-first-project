@@ -33,6 +33,22 @@ they share the database folder.
 
 After you pull changes, run `npm install` and `npm run setup` again.
 
+## Play
+
+<http://localhost:3000/play> needs no account; the Login page links to it with **Play now**. Enter a
+nickname (up to 16 characters, kept while the browser tab stays open), pick a start Level from 1 to 30
+and start a Christmas run.
+
+| Key            | Action               |
+| -------------- | -------------------- |
+| ← → or A D     | Move                 |
+| Space          | Fire (hold to repeat) |
+| P or Esc       | Pause and resume     |
+
+The rules are in `apps/game/src/play/rules.ts`, the looks of a holiday in `apps/game/src/play/skins`,
+and the formations, Cover Shields, enemy types, points and Levels in `packages/game-data/src/data`.
+`/play?timing=1` logs the frame rate and the time from a key press to its frame in the browser console.
+
 ## Accounts
 
 A visitor registers with an email, a password and a Display Name, or logs in; every other page needs a
@@ -114,4 +130,4 @@ After a change to `apps/api/src/db/schema.ts`, create a migration with
 | `apps/admin`         | Admin web app (placeholder)              |
 | `apps/api`           | API (Fastify, Drizzle, PGlite)           |
 | `packages/shared`    | Types and schemas shared by the API and the web apps |
-| `packages/game-data` | Game data (placeholder)                  |
+| `packages/game-data` | Game data: JSON catalogs and their schema |

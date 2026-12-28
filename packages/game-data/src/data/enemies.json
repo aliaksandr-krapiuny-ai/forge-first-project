@@ -1,0 +1,4 @@
+[
+  { "id": "normal", "hits": 1, "pointsFactor": 1 },
+  { "id": "tough", "hits": 2, "pointsFactor": 2 }
+]

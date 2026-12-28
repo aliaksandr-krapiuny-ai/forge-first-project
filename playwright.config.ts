@@ -19,11 +19,15 @@ const dir = process.env.E2E_DIR;
 export default defineConfig({
   testDir: 'e2e',
   outputDir: join(dir, 'results'),
+  // Replaces the test build with the normal one.
+  globalTeardown: './e2e/global-teardown.ts',
   timeout: 60_000,
   // The installed Chrome; no browser is downloaded.
   use: { baseURL, channel: 'chrome', viewport: { width: 1280, height: 720 } },
   webServer: {
-    command: 'npm run build -w @holiday-invaders/game && node apps/api/src/server.ts',
+    // A test build: it has the hook that the game test uses.
+    command:
+      'npm run build -w @holiday-invaders/game -- --mode test && node apps/api/src/server.ts',
     url: `${baseURL}/api/health`,
     timeout: 120_000,
     reuseExistingServer: false,

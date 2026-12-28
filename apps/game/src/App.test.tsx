@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App.tsx';
+import { safeNext } from './router.ts';
 import { strings } from './strings.ts';
 import { fakeApi } from './test/fakeApi.ts';
 
@@ -151,5 +152,60 @@ describe('browser banner', () => {
     setViewport(1280, 720);
     expect(title()).not.toBeNull();
     expect(banner()).toBeNull();
+  });
+});
+
+describe('the game page', () => {
+  const nickname = () => screen.findByLabelText(strings.play.nickname);
+
+  beforeEach(() => window.history.replaceState(null, '', '/play'));
+
+  it('opens without a session', async () => {
+    const server = fakeApi();
+    render(<App />);
+    expect(await nickname()).toBeTruthy();
+    await act(async () => {});
+    expect(window.location.pathname).toBe('/play');
+    expect(server.calls).toEqual(['GET /api/auth/me']);
+  });
+
+  it('opens with a session, without a redirect', async () => {
+    fakeApi().logIn();
+    render(<App />);
+    expect(await nickname()).toBeTruthy();
+    await act(async () => {});
+    expect(window.location.pathname).toBe('/play');
+    expect(await nickname()).toBeTruthy();
+  });
+
+  it('opens when the session check fails', async () => {
+    fakeApi().down = true;
+    render(<App />);
+    expect(await nickname()).toBeTruthy();
+    await act(async () => {});
+    expect(screen.queryByRole('button', { name: strings.retry })).toBeNull();
+    expect(await nickname()).toBeTruthy();
+  });
+
+  it('opens with a trailing slash too', async () => {
+    window.history.replaceState(null, '', '/play/');
+    fakeApi();
+    render(<App />);
+    expect(await nickname()).toBeTruthy();
+    await act(async () => {});
+    expect(window.location.pathname).toBe('/play/');
+  });
+
+  it('is not a page to return to after login', () => {
+    expect(safeNext('?next=%2Fplay')).toBe('/');
+    expect(safeNext('?next=%2Fplay%2F')).toBe('/');
+  });
+
+  it('is linked from Login', async () => {
+    window.history.replaceState(null, '', '/login');
+    await openApp();
+    fireEvent.click(screen.getByRole('link', { name: strings.play.playNow }));
+    expect(await nickname()).toBeTruthy();
+    expect(window.location.pathname).toBe('/play');
   });
 });
