@@ -1,0 +1,32 @@
+apps/game/src/play/play.css
+  s_3880d094056c71::t_cedca08c589ab7 1,10,19,29-34,150-152
+apps/game/src/strings.ts
+  s_3880d094056c71::t_cedca08c589ab7 6
+apps/game/src/App.test.tsx
+  s_3880d094056c71::t_cedca08c589ab7 72-75,79
+  s_3880d094056c71::t_77f11f2a743f6d 145-149,151
+apps/game/src/play/PlayPage.test.tsx
+  s_3880d094056c71::t_cedca08c589ab7 39-45,477,480,484,529,531,781,788,793,1215,1218,1220
+e2e/play.spec.ts
+  s_3880d094056c71::t_77f11f2a743f6d 49,76-79
+README.md
+  s_3880d094056c71::t_77f11f2a743f6d 29-30,52
+apps/game/src/device/DeviceGate.tsx
+  s_3880d094056c71::t_cedca08c589ab7 23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5b1afeca23f8b881f7f6bc3dfae3ee6b8b1c4967",
+  "prompts": {},
+  "sessions": {
+    "s_3880d094056c71": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84405eaa-926e-4f51-b529-45006aeda8de",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Kiryl Hlazkou <kiryl.hlazkou@ventionteams.com>"
+    }
+  }
+}
