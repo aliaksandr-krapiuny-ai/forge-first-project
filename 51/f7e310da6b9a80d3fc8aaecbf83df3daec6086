@@ -1,0 +1,40 @@
+apps/game/src/play/skins/defender.ts
+  s_3880d094056c71::t_9ff540718f9038 1-141
+apps/game/src/play/game.ts
+  s_3880d094056c71::t_9ff540718f9038 18-19,33-34,59-61,97-114,116-117,141,145-150,152-153,251
+apps/game/src/strings.ts
+  s_3880d094056c71::t_9ff540718f9038 50-58
+apps/game/src/play/play.css
+  s_3880d094056c71::t_9ff540718f9038 11-12,14-64,66-95
+apps/game/src/play/PlayPage.tsx
+  s_3880d094056c71::t_9ff540718f9038 6-21,27-28,33-36,38-58,72-73,80-82,139-195,202-203
+apps/game/src/play/skins/christmas.ts
+  s_3880d094056c71::t_9ff540718f9038 1-120
+apps/game/src/play/draw.ts
+  s_3880d094056c71::t_9ff540718f9038 1,8,12-15,17,26-28,30-32,34-38,42-46,49,51-57,59-62,64-65,67,69,76-77,81,83,85
+apps/game/src/play/game.test.ts
+  s_3880d094056c71::t_9ff540718f9038 3,11,91-122
+  s_3880d094056c71::t_c0922bf927b029 123
+apps/game/src/play/skins/shapes.ts
+  s_3880d094056c71::t_9ff540718f9038 1-91
+apps/game/src/play/PlayPage.test.tsx
+  s_3880d094056c71::t_9ff540718f9038 1-34
+apps/game/src/play/skins/valentine.ts
+  s_3880d094056c71::t_9ff540718f9038 1-138
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "51f7e310da6b9a80d3fc8aaecbf83df3daec6086",
+  "prompts": {},
+  "sessions": {
+    "s_3880d094056c71": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84405eaa-926e-4f51-b529-45006aeda8de",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Kiryl Hlazkou <kiryl.hlazkou@ventionteams.com>"
+    }
+  }
+}
