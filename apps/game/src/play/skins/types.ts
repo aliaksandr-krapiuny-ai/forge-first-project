@@ -1,10 +1,11 @@
 /** What a Holiday Mode supplies: the look of each game object, its sounds and names (epic-ADR6). */
+import type { HolidayId } from '@holiday-invaders/shared';
 import type { Cue, CueName, Track } from '../audio/sounds.ts';
 import type { Block, Boss, Enemy, PowerKind, Shot } from '../rules.ts';
 import type { Ctx } from './shapes.ts';
 
 export interface Skin {
-  id: 'christmas' | 'valentine' | 'defender';
+  id: HolidayId;
   /** The mode name in the HUD. */
   name: string;
   /** The label of the button that starts a Run of this mode. */

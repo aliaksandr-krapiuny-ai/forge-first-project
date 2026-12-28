@@ -11,15 +11,28 @@ export const keepFocus = (event: MouseEvent) => event.preventDefault();
 export function FormScreen({
   children,
   panelClassName,
+  aside,
 }: {
   children: ReactNode;
   panelClassName?: string;
+  /** Beside the panel. Pass null while empty, so that the panel is never mounted anew. */
+  aside?: ReactNode;
 }) {
+  const panel = (
+    <div className={panelClassName ? `panel ${panelClassName}` : 'panel'}>{children}</div>
+  );
   return (
     <main className="screen">
       <div className="screen-content">
         <h1>{strings.gameTitle}</h1>
-        <div className={panelClassName ? `panel ${panelClassName}` : 'panel'}>{children}</div>
+        {aside === undefined ? (
+          panel
+        ) : (
+          <div className="screen-row">
+            {panel}
+            {aside}
+          </div>
+        )}
       </div>
     </main>
   );

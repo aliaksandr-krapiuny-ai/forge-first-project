@@ -44,6 +44,15 @@ and start a Christmas run.
 | ← → or A D     | Move                 |
 | Space          | Fire (hold to repeat) |
 | P or Esc       | Pause and resume     |
+| M, S, N        | Mute all, effects, music |
+
+The first Run of each holiday opens with **How to play**. Pause also has **Quit** and the Music and
+Sound effects volumes, and every resume counts down 3, 2, 1. The Run pauses by itself when the tab
+loses focus or the window gets smaller than 1280×720.
+
+A finished or quit Run is saved and listed under **Your results**. Until the server does this, a
+stand-in keeps Best Scores and results for the browser tab only (`apps/game/src/play/saves.ts`). While
+offline a save is retried, and leaving the page warns first. A Run left mid-play is not saved.
 
 The rules are in `apps/game/src/play/rules.ts`, the looks of a holiday in `apps/game/src/play/skins`,
 and the formations, Cover Shields, enemy types, points and Levels in `packages/game-data/src/data`.

@@ -5,7 +5,13 @@ import { fakeAudio } from './fakeAudio.ts';
 import type { AudioSettings } from './settings.ts';
 import { christmasTune, cueOf, cues, defenderTune, valentineTune } from './sounds.ts';
 
-const on: AudioSettings = { muted: false, effects: true, music: true };
+const on: AudioSettings = {
+  muted: false,
+  effects: true,
+  music: true,
+  musicVolume: 70,
+  effectsVolume: 70,
+};
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -99,6 +105,20 @@ describe('engine', () => {
     engine.apply(on);
     expect(vi.getTimerCount()).toBe(1);
     expect(fake.effects().gain.value).toBeGreaterThan(0);
+  });
+
+  it('changes the loudness of one channel only; 70 is the loudness of before', () => {
+    const fake = fakeAudio();
+    const engine = createEngine(on, fake.make);
+    engine.unlock();
+    expect(fake.effects().gain.value).toBeCloseTo(0.8);
+    expect(fake.music().gain.value).toBeCloseTo(0.6);
+    engine.apply({ ...on, musicVolume: 35 });
+    expect(fake.music().gain.value).toBeCloseTo(0.3);
+    expect(fake.effects().gain.value).toBeCloseTo(0.8);
+    engine.apply({ ...on, effectsVolume: 0 });
+    expect(fake.effects().gain.value).toBe(0);
+    expect(fake.music().gain.value).toBeCloseTo(0.6);
   });
 
   it('stays silent, with no error, without Web Audio', () => {
@@ -197,6 +217,16 @@ describe('spoken shout', () => {
     unlocked({ ...on, muted: true }).say('a', 1);
     unlocked({ ...on, effects: false }).say('a', 1);
     expect(speech.speak).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [70, 1],
+    [35, 0.5],
+    [100, 1],
+    [0, 0],
+  ])('is as loud as the effects volume %i says', (effectsVolume, volume) => {
+    unlocked({ ...on, effectsVolume }).say('a', 1);
+    expect(speech.speak).toHaveBeenCalledWith(expect.objectContaining({ volume }));
   });
 
   it.each([{ muted: true }, { effects: false }])('is cut off by %o', (change) => {

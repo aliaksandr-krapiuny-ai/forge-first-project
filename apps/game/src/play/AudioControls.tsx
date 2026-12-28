@@ -1,10 +1,10 @@
-/** The audio switches of the menus and the audio state in the HUD. */
+/** The audio switches of the menus, the volume sliders of Pause and the audio state in the HUD. */
 import { strings } from '../strings.ts';
-import type { AudioSettings } from './audio/settings.ts';
+import type { AudioSettings, AudioSwitch, VolumeKey } from './audio/settings.ts';
 
 interface Props {
   settings: AudioSettings;
-  toggle: (key: keyof AudioSettings) => void;
+  toggle: (key: AudioSwitch) => void;
 }
 
 /** One button each for M, S and N (design row K2.5). */
@@ -27,6 +27,40 @@ export function AudioSwitches({ settings, toggle }: Props) {
         >
           {label}
         </button>
+      ))}
+    </div>
+  );
+}
+
+export function VolumeSliders({
+  settings,
+  setVolume,
+}: {
+  settings: AudioSettings;
+  setVolume: (key: VolumeKey, value: number) => void;
+}) {
+  const text = strings.play.audio;
+  const sliders = [
+    ['musicVolume', text.music],
+    ['effectsVolume', text.soundEffects],
+  ] as const;
+  return (
+    <div className="play-sliders">
+      {sliders.map(([key, label]) => (
+        <div key={key} className="play-slider">
+          <label htmlFor={key}>{label}</label>
+          <input
+            id={key}
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            value={settings[key]}
+            aria-valuetext={`${settings[key]}%`}
+            onChange={(event) => setVolume(key, Number(event.target.value))}
+          />
+          <span aria-hidden="true">{settings[key]}%</span>
+        </div>
       ))}
     </div>
   );
